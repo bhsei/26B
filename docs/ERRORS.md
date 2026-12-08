@@ -93,7 +93,7 @@ instead of returning the original provider exception text.
 | `INVALID_PROVIDER_OUTPUT` | 502 | The provider returned an invalid sentence result. |
 | `MIGRATIONS_REQUIRED` | 503 | The readiness check found an unexpected migration revision. |
 | `DATABASE_UNAVAILABLE` | 503 | The readiness check could not read the database or migration table. |
-| 503 | STORAGE_UNAVAILABLE | A database operation failed or a connection timed out. Retry feedback saving after recovery; repeated identical feedback is safe. |
+| `STORAGE_UNAVAILABLE` | 503 | A database operation failed or a connection timed out. Retry feedback saving after recovery; repeated identical feedback is safe. |
 
 ## Client behavior
 
