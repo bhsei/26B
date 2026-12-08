@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>The Outliers · AAC prototype</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/feedback.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -85,12 +86,15 @@
         <button id="speak" type="button" disabled>Confirm and speak</button>
         <button id="reject" type="button" class="secondary" disabled>Reject and try again</button>
         <button id="stop" type="button" class="secondary">Stop speaking</button>
-        <button id="retry-save" type="button" class="secondary" style="display: none;">Retry save</button>
       </div>
       
-      <p id="status" role="status" aria-live="polite">Ready when you are.</p>
     </section>
 
+  </div>
+  <div class="feedback-status">
+    <p id="status" role="status" aria-live="polite">Ready when you are.</p>
+    <p id="save-status" role="status" aria-live="polite" aria-atomic="true"></p>
+    <button id="retry-save" type="button" class="secondary" hidden style="display: none;">Retry save</button>
   </div>
 </main>
   <!-- Help window -->
