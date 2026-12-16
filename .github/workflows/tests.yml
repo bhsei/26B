@@ -16,5 +16,9 @@ jobs:
       - run: python -m alembic upgrade head
       - run: python -m alembic check
       - run: python -m pytest -q
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: node --test --test-timeout=10000 tests/frontend/*.test.cjs
 
 

@@ -480,3 +480,8 @@
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
+
+/* Save notices remain visible on both context and speech tabs. */
+.feedback-status { margin-top: 16px; }
+#save-status { line-height: 1.5; font-size: .95rem; }
+#save-status:empty { display: none; }

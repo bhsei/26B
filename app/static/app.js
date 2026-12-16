@@ -10,37 +10,59 @@ function lock(value) {
   el('speak').disabled = value || !selected();
   el('reject').disabled = value || !current || !current.suggestions.length;
 }
+const feedbackTools = globalThis.OutliersFeedback;
+const REQUEST_TIMEOUT_MS = 25000;
+const AUTH_TIMEOUT_MS = 5000;
+const FEEDBACK_TIMEOUT_MS = 5000;
 let csrfToken = null;
 let signedInUser = null;
-const authReady = fetch('/api/auth/me', {credentials: 'same-origin', cache: 'no-store'})
-  .then(async response => {
-    if (!response.ok) throw new Error('Your session has ended. Sign in again.');
-    const data = await response.json();
-    csrfToken = data.csrf_token;
-    signedInUser = data.user;
-    return data;
-  });
-// Attach an early rejection handler; api() still observes the original failure.
-authReady.catch(() => { window.location.assign('/'); });
-async function api(url, options = {}) {
-  await authReady;
-  const headers = new Headers(options.headers || {});
-  const method = (options.method || 'GET').toUpperCase();
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.set('X-CSRF-Token', csrfToken);
-  const response = await fetch(url, {...options, headers, credentials: 'same-origin'});
-  if (response.status === 204) return null;
-  let data;
-  try { data = await response.json(); }
-  catch { throw new Error('The server could not complete the request. Try again.'); }
-  if (!response.ok) {
-    if (response.status === 401) throw new Error('Your session has ended. Sign in again.');
-    if (data.error_code === 'CSRF_FAILED') {
-      throw new Error('Your session changed. Reload the page before continuing.');
-    }
-    const detail = Array.isArray(data.detail) ? data.detail.map(x => x.msg).join(' ') : data.detail;
-    throw new Error(detail || 'Request failed.');
+let authRequest = null;
+let accountControlsShown = false;
+
+function ensureAuth() {
+  if (!authRequest) {
+    authRequest = feedbackTools.withTimeout(async signal => {
+      const response = await fetch('/api/auth/me', {
+        credentials: 'same-origin', cache: 'no-store', signal
+      });
+      return feedbackTools.readResponse(response);
+    }, AUTH_TIMEOUT_MS).then(data => {
+      csrfToken = data.csrf_token;
+      signedInUser = data.user;
+      showAccountControls();
+      return data;
+    }).catch(error => {
+      authRequest = null;
+      const failure = feedbackTools.normalizeError(error);
+      if (failure.status === 401) window.location.assign('/');
+      throw failure;
+    });
   }
-  return data;
+  return authRequest;
+}
+
+async function api(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+  try {
+    return await feedbackTools.withTimeout(async signal => {
+      await ensureAuth();
+      if (signal.aborted) throw new feedbackTools.RequestError('Request cancelled.', {code: 'CANCELLED'});
+      const headers = new Headers(options.headers || {});
+      const method = (options.method || 'GET').toUpperCase();
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.set('X-CSRF-Token', csrfToken);
+      const response = await fetch(url, {...options, headers, signal, credentials: 'same-origin'});
+      return feedbackTools.readResponse(response);
+    }, timeoutMs, {signal: options.signal});
+  } catch (originalError) {
+    const error = feedbackTools.normalizeError(originalError);
+    if (error.status === 401 || error.code === 'CSRF_FAILED') {
+      authRequest = null;
+      csrfToken = null;
+      error.message = error.status === 401
+        ? 'Your session has ended. Sign in again.'
+        : 'Your session changed. Reload the page before continuing.';
+    }
+    throw error;
+  }
 }
 function payload(parent) {
   const activeTiles = [...document.querySelectorAll('.tile-btn.active')].map(btn => btn.dataset.symbol);
@@ -82,48 +104,56 @@ async function generate(parent = null) {
   document.getElementById('tab-context').classList.remove('active');
   document.getElementById('tab-speak').classList.add('active');
 }
-let pendingFeedback = null;
-
-function setRetrySave(show, disabled = false) {
-  const btn = el('retry-save');
-  if (!btn) return;
-  btn.hidden = !show;
-  btn.style.display = show ? '' : 'none';
-  btn.disabled = disabled;
+function renderSaveState(snapshot) {
+  const failed = snapshot.jobs.filter(job => job.state === 'failed');
+  const active = snapshot.jobs.length - failed.length;
+  const message = failed.length
+    ? `${failed.length === 1 ? 'Selection not saved.' : `${failed.length} selections not saved.`} ${failed[failed.length - 1].message}`
+    : active ? 'Saving your selection…' : snapshot.hasSaved ? 'Saved.' : '';
+  const output = el('save-status');
+  if (output && output.textContent !== message) output.textContent = message;
+  const button = el('retry-save');
+  if (button) {
+    button.hidden = failed.length === 0;
+    button.style.display = failed.length ? '' : 'none';
+    button.disabled = active > 0;
+    button.textContent = failed.length > 1 ? `Retry saving (${failed.length})` : 'Retry save';
+  }
 }
 
-async function putFeedback(requestId, action, suggestionId = null) {
+async function putFeedback(requestId, action, suggestionId = null, signal) {
   return api(`/api/requests/${requestId}/feedback`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, suggestion_id: suggestionId })
-  });
+    method: 'PUT', signal,
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({action, suggestion_id: suggestionId})
+  }, FEEDBACK_TIMEOUT_MS);
 }
 
-function speakUtterance(text, onSavedState = '') {
+const feedbackSaver = feedbackTools.createSaver({
+  send: (job, signal) => putFeedback(job.requestId, job.action, job.suggestionId, signal),
+  onChange: renderSaveState,
+  timeoutMs: FEEDBACK_TIMEOUT_MS
+});
+
+function speakUtterance(text) {
   if (!('speechSynthesis' in window)) {
-    status(onSavedState ? `${onSavedState} Speech is unavailable in this browser.` : 'Speech is unavailable in this browser.');
+    status('Speech is unavailable in this browser. You can show the selected sentence instead.');
     return;
   }
   speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'en-US';
-  const prefix = onSavedState ? `${onSavedState} ` : '';
-  utterance.onerror = () => status(`${prefix}Speech could not play; check your English voice settings.`);
-  utterance.onend = () => status(`${prefix}Finished speaking.`);
-  status(`${prefix}Speaking…`);
+  utterance.onerror = () => status('Speech could not play; check your English voice settings.');
+  utterance.onend = () => status('Finished speaking.');
+  status('Speaking…');
   speechSynthesis.speak(utterance);
 }
 
-async function saveAcceptedInBackground(requestId, suggestionId, spokenText) {
-  pendingFeedback = { requestId, suggestionId, spokenText };
-  setRetrySave(false);
+async function saveAcceptedInBackground(requestId, suggestionId) {
   try {
-    await putFeedback(requestId, 'accepted', suggestionId);
-    pendingFeedback = null;
-  } catch (error) {
-    status('Spoken, but not saved');
-    setRetrySave(true, false);
+    await feedbackSaver.save(requestId, 'accepted', suggestionId);
+  } catch {
+    // The persistent save status is rendered separately from speech messages.
   }
 }
 
@@ -146,10 +176,10 @@ el('reject').addEventListener('click', async () => {
   status('Looking for different options…');
 
   try {
-    await putFeedback(parent, 'rejected');
+    await feedbackSaver.save(parent, 'rejected');
     await generate(parent);
   } catch (error) {
-    status(error.message);
+    if (error.code !== 'CANCELLED') status(error.message);
   } finally {
     lock(false);
   }
@@ -161,7 +191,7 @@ el('speak').addEventListener('click', () => {
 
   const requestId = current.request_id;
   speakUtterance(item.text);
-  void saveAcceptedInBackground(requestId, item.id, item.text);
+  void saveAcceptedInBackground(requestId, item.id);
 });
 
 el('stop').addEventListener('click', () => {
@@ -170,19 +200,7 @@ el('stop').addEventListener('click', () => {
 });
 
 el('retry-save')?.addEventListener('click', async () => {
-  if (!pendingFeedback) return;
-  const { requestId, suggestionId } = pendingFeedback;
-  setRetrySave(true, true);
-  status('Retrying save…');
-  try {
-    await putFeedback(requestId, 'accepted', suggestionId);
-    pendingFeedback = null;
-    setRetrySave(false);
-    status('Saved.');
-  } catch (error) {
-    status('Spoken, but not saved');
-    setRetrySave(true, false);
-  }
+  await feedbackSaver.retryFailed();
 });
 
 document.querySelectorAll('.tile-btn').forEach(btn => {
@@ -416,10 +434,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const sceneInput = document.getElementById('scene');
                 const queryVal = sceneInput ? sceneInput.value : '';
                 
-                const response = await fetch(`/api/lexicon?query=${encodeURIComponent(queryVal)}`);
-                if (!response.ok) throw new Error("Failed to load lexicon");
-
-                const data = await response.json();
+                const data = await api(`/api/lexicon?query=${encodeURIComponent(queryVal)}`, {
+                    cache: 'no-store'
+                });
                 lexiconList.innerHTML = "";
 
                 if (data.length === 0) {
@@ -461,7 +478,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 // Server session controls; no password or session token is stored in JavaScript.
-authReady.then(() => {
+function showAccountControls() {
+  if (accountControlsShown) return;
+  accountControlsShown = true;
   const bar = document.createElement('div');
   bar.className = 'account-controls';
   const label = document.createElement('span');
@@ -473,7 +492,7 @@ authReady.then(() => {
     logoutButton.disabled = true;
     try {
       await api('/api/auth/logout', {method: 'POST'});
-      pendingFeedback = null;
+      feedbackSaver.clear();
       current = null;
       if ('speechSynthesis' in window) speechSynthesis.cancel();
       window.location.assign('/');
@@ -484,4 +503,8 @@ authReady.then(() => {
   });
   bar.append(label, logoutButton);
   document.querySelector('main').prepend(bar);
-}).catch(() => {});
+
+}
+
+// A failed connection may be retried on the next action; only 401 redirects.
+void ensureAuth().catch(error => status(error.message));
