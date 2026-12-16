@@ -440,13 +440,17 @@ def test_mock_is_the_default_provider(tmp_path):
         assert client.get("/health").json()["provider"] == "mock"
 
 
-def test_ai_provider_chain_selects_the_chain_with_the_default_order(tmp_path, fake_key):
+def test_ai_provider_chain_selects_the_chain_with_the_default_order(
+    tmp_path, fake_key, monkeypatch
+):
+    monkeypatch.setenv("NVIDIA_API_KEY", "fake-key")  # the default order has an NVIDIA entry
     app = create_app(chain_settings(tmp_path, ai_provider="chain"))
     with TestClient(app) as client:
         assert client.get("/health").json()["provider"] == "chain"
     # The default order is used when AI_PROVIDER_ORDER is empty.
     chain = app.state.provider.chain
     assert [e.name for e in chain.entries] == DEFAULT_ORDER.split(",")
+    assert len({e.name.split(":")[0] for e in chain.entries[:2]}) == 2  # two vendors first
     assert all(e.daily_cap == 16 for e in chain.entries)
 
 

@@ -31,13 +31,14 @@ MIN_ATTEMPT_S = 1.0  # with less time left, a call cannot finish
 FAILURES_BEFORE_PAUSE = 3
 PAUSE_S = 300.0
 
-# Each Gemini model has its own free quota, so several models on one key multiply the
-# daily requests. Hosted models only: a local model cannot answer inside the deadline
-# (remaining work plan, WP3) and is added by hand with --order and a longer --budget.
+# Order from docs/testing/AI_Evaluation_Report.md (2026-12-16, provisional until the
+# team checks the gate rows). The second entry uses another vendor and key, because only
+# two 10 s attempts fit in the 20 s deadline (SAD RK-01). Hosted models only: a local
+# model cannot answer inside the deadline and is added by hand with --order.
 # Shared by src/ai/suggest.py and the backend (AI_PROVIDER=chain).
 DEFAULT_ORDER = (
-    "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite,"
-    "gemini:gemma-4-26b-a4b-it@text,gemini:gemini-3.5-flash"
+    "gemini:gemini-3.5-flash-lite,nvidia:qwen/qwen4-35b-a3b@text,"
+    "gemini:gemini-3.1-flash-lite"
 )
 DEFAULT_DAILY_CAP = 16  # 80 % of the measured 20 per day, so a demo never hits the limit
 
