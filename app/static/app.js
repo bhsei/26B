@@ -88,6 +88,7 @@ function render(data) {
   }
   if (!data.suggestions.length) el('results').textContent = 'No new options. Change your input or start a fresh request.';
   status(data.notice || 'Choose a sentence. Nothing is spoken automatically.');
+  showProviderBadge(data.provider);
 }
 async function generate(parent = null) {
   const photo = el('photo').files[0];
@@ -508,3 +509,16 @@ function showAccountControls() {
 
 // A failed connection may be retried on the next action; only 401 redirects.
 void ensureAuth().catch(error => status(error.message));
+
+// The page says "Demo mode" only while the mock provider answers. With a real model
+// the badge tells users that the sentences are written by AI (EU AI Act Art. 50).
+// It uses the provider name of each answer, so no extra request is made.
+function showProviderBadge(provider) {
+  const badge = el('provider-badge');
+  if (!badge || !provider || provider === 'mock' || badge.dataset.provider === provider) return;
+  badge.dataset.provider = provider;
+  const title = document.createElement('strong');
+  title.textContent = 'AI suggestions';
+  badge.replaceChildren(title,
+    ' · Sentences are written by an AI model and can be wrong. Nothing is spoken until you choose.');
+}

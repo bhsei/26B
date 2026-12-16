@@ -51,6 +51,9 @@ class GenerationRequest(Base):
     image_supplied: Mapped[bool] = mapped_column(Boolean)
     provider: Mapped[str] = mapped_column(String(50))
     latency_ms: Mapped[int] = mapped_column(Integer)
+    # NULL for mock answers and for requests stored before migration 0003.
+    ai_model: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    prompt_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
     parent_request_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("generation_requests.id"), nullable=True
     )

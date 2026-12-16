@@ -17,7 +17,14 @@ from pathlib import Path
 
 from PIL import Image
 
-from src.ai.chain import DEADLINE_S, AllProvidersFailed, ProviderChain, UsageStore
+from src.ai.chain import (
+    DEADLINE_S,
+    DEFAULT_DAILY_CAP,
+    DEFAULT_ORDER,
+    AllProvidersFailed,
+    ProviderChain,
+    UsageStore,
+)
 from src.ai.gemini_common import ROOT, env_value
 from src.ai.images import synthetic_cafe_photo, to_jpeg_384
 from src.ai.providers import Request
@@ -25,14 +32,6 @@ from src.ai.registry import build_entries
 from src.ai.retrieval import MemoryStore
 
 DATA = ROOT / "ai_data"
-# Each Gemini model has its own free quota, so several models on one key multiply the
-# daily requests. Hosted models only: a local model cannot answer inside the deadline
-# (remaining work plan, WP3) and is added by hand with --order and a longer --budget.
-DEFAULT_ORDER = (
-    "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite,"
-    "gemini:gemma-4-26b-a4b-it@text,gemini:gemini-3.5-flash"
-)
-DEFAULT_DAILY_CAP = 16  # 80 % of the measured 20 per day, so a demo never hits the limit
 LOCAL_ATTEMPT_S = 180.0  # the first local call loads the model on the CPU
 
 

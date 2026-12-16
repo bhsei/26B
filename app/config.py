@@ -8,7 +8,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "sqlite:///./outliers.db"
-    ai_provider: Literal["mock"] = "mock"
+    # "mock" is the default and also the AI off-switch: set AI_PROVIDER=mock to stop all
+    # model calls. "chain" uses the fallback chain of src/ai/chain.py (key: GEMINI_API_KEY).
+    ai_provider: Literal["mock", "chain"] = "mock"
+    ai_provider_order: str = ""  # empty: DEFAULT_ORDER of src/ai/chain.py
+    ai_daily_cap: int = Field(default=16, ge=1, le=10000)  # local cap per model and day
+    ai_usage_file: str = "ai_data/usage.json"  # shared with the src/ai scripts (same quota)
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     max_image_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
 

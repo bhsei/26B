@@ -14,11 +14,13 @@ from PIL import Image
 
 from app.config import Settings
 from app.main import create_app
+from app.models import GenerationRequest
 from app.providers.base import ProviderUnavailable
 from app.providers.chain import ChainProvider
 from app.schemas import SuggestionInput
 from app.services.auth import create_user
-from src.ai.chain import Entry, ProviderChain, UsageStore
+from src.ai.chain import DEFAULT_ORDER, Entry, ProviderChain, UsageStore
+from src.ai.gemini_common import PROMPT_VERSION
 from src.ai.providers import GeminiProvider
 
 FIRST = "gemini-3.5-flash-lite"
@@ -268,6 +270,9 @@ def test_answer_that_is_not_json_gives_empty_list(start):
     assert response.status_code == 201
     assert response.json()["suggestions"] == []
     assert len(model.requests) == 1  # an empty answer does not use the next model
+    # INC-05: the mock hint must not show when a real model answered.
+    notice = response.json()["notice"]
+    assert "mock" not in notice.lower() and "No new suggestions" in notice
 
 
 def test_negative_wish_drops_sentence_without_negation(start):
@@ -332,3 +337,134 @@ def test_parallel_requests_cannot_pass_the_daily_cap(fake_key, tmp_path):
         results = list(pool.map(call, range(8)))
     assert len(model.requests) == 5
     assert results.count(3) == 5 and results.count(None) == 3
+
+
+def stored_request(client, request_id):
+    with client.app.state.sessions() as db:
+        return db.get(GenerationRequest, request_id)
+
+
+def test_answering_model_and_prompt_version_are_stored(start):
+    # REQ-ML-006 / INC-04: each request records which model and prompt wrote it.
+    model = Model(
+        lambda request, number: (
+            httpx.Response(429, text=DAILY_429)
+            if FIRST in str(request.url)
+            else httpx.Response(200, json=gemini_answer(THREE))
+        )
+    )
+    client, _ = start(model)
+    response = client.post("/api/suggestions", json={"selected_symbols": ["water"]})
+    assert response.status_code == 201
+    row = stored_request(client, response.json()["request_id"])
+    assert row.provider == "chain"
+    assert row.ai_model == f"gemini:{SECOND}"
+    assert row.prompt_version == PROMPT_VERSION
+
+
+def test_mock_requests_store_no_model(tmp_path, monkeypatch):
+    url = "sqlite:///" + (tmp_path / "mock.db").as_posix()
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(Config("alembic.ini"), "head")
+    app = create_app(Settings(database_url=url, _env_file=None))
+    create_user("mock@example.test", "Owner-password-123!", app.state.sessions)
+    with TestClient(app) as client:
+        sign_in(client, "mock@example.test")
+        response = client.post("/api/suggestions", json={"selected_symbols": ["water"]})
+        row = stored_request(client, response.json()["request_id"])
+    assert row.provider == "mock" and row.ai_model is None and row.prompt_version is None
+
+
+def test_operator_log_has_model_and_outcome_but_no_user_input_or_key(start, caplog):
+    # REQ-OBS-001: no photo, intention, symbols or secrets in the log.
+    caplog.set_level("INFO", logger="app.ai")
+    model = answers(THREE)
+    client, _ = start(model)
+    payload = {
+        "selected_symbols": ["zebracrossing"],
+        "intent_text": "private-wish-4711",
+        "scene_hint": "hidden-scene-0815",
+    }
+    response = client.post(
+        "/api/suggestions/image",
+        data={"payload": json.dumps(payload)},
+        files={"image": ("table.jpg", photo(), "image/jpeg")},
+    )
+    assert response.status_code == 201, response.text
+    text = caplog.text
+    assert f"AI answer from gemini:{FIRST}" in text and "ok" in text
+    for secret in ("zebracrossing", "private-wish-4711", "hidden-scene-0815", "fake-key"):
+        assert secret not in text
+    assert all(record.levelname == "INFO" for record in caplog.records if record.name == "app.ai")
+
+
+def test_operator_log_warns_when_no_model_answers(start, caplog):
+    caplog.set_level("INFO", logger="app.ai")
+    client, _ = start(Model(lambda request, number: httpx.Response(503)))
+    response = client.post(
+        "/api/suggestions", json={"selected_symbols": ["water"], "intent_text": "private-wish"}
+    )
+    assert response.status_code == 503
+    warnings = [r for r in caplog.records if r.name == "app.ai" and r.levelname == "WARNING"]
+    assert len(warnings) == 1 and "AI unavailable" in warnings[0].getMessage()
+    assert "private-wish" not in caplog.text and "fake-key" not in caplog.text
+
+
+def test_retired_model_is_not_called_again_through_the_api(start):
+    # INC-37 end to end: the first model answers 404 once and is then left out.
+    model = Model(
+        lambda request, number: (
+            httpx.Response(404, json={"error": {"code": 404, "status": "NOT_FOUND"}})
+            if FIRST in str(request.url)
+            else httpx.Response(200, json=gemini_answer(THREE))
+        )
+    )
+    client, provider = start(model)
+    for _ in range(3):
+        response = client.post("/api/suggestions", json={"selected_symbols": ["water"]})
+        assert response.status_code == 201
+    assert sum(FIRST in str(r.url) for r in model.requests) == 1
+    assert provider.last["attempts"][0]["outcome"] == "skipped: model retired (HTTP 404)"
+
+
+def chain_settings(tmp_path, **values):
+    url = "sqlite:///" + (tmp_path / "switch.db").as_posix()
+    usage = (tmp_path / "usage.json").as_posix()
+    return Settings(database_url=url, ai_usage_file=usage, _env_file=None, **values)
+
+
+def test_mock_is_the_default_provider(tmp_path):
+    settings = chain_settings(tmp_path)
+    assert settings.ai_provider == "mock"
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/health").json()["provider"] == "mock"
+
+
+def test_ai_provider_chain_selects_the_chain_with_the_default_order(tmp_path, fake_key):
+    app = create_app(chain_settings(tmp_path, ai_provider="chain"))
+    with TestClient(app) as client:
+        assert client.get("/health").json()["provider"] == "chain"
+    # The default order is used when AI_PROVIDER_ORDER is empty.
+    chain = app.state.provider.chain
+    assert [e.name for e in chain.entries] == DEFAULT_ORDER.split(",")
+    assert all(e.daily_cap == 16 for e in chain.entries)
+
+
+def test_ai_provider_chain_reads_order_and_cap_from_settings(tmp_path, fake_key):
+    settings = chain_settings(
+        tmp_path, ai_provider="chain", ai_provider_order=f"gemini:{SECOND}", ai_daily_cap=5
+    )
+    chain = create_app(settings).state.provider.chain
+    assert [(e.name, e.daily_cap) for e in chain.entries] == [(f"gemini:{SECOND}", 5)]
+
+
+def test_ai_provider_chain_without_a_key_stops_the_start(tmp_path, monkeypatch):
+    monkeypatch.setattr("src.ai.registry.env_value", lambda name: "")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="No usable AI provider"):
+        create_app(chain_settings(tmp_path, ai_provider="chain"))
+
+
+def test_unknown_ai_provider_is_rejected(tmp_path):
+    with pytest.raises(ValueError):
+        chain_settings(tmp_path, ai_provider="gpt")

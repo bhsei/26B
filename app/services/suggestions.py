@@ -85,6 +85,8 @@ def generate(
             image_supplied=image is not None,
             provider=provider.name,
             latency_ms=int((perf_counter() - start) * 1000),
+            ai_model=result.model or None,
+            prompt_version=result.prompt_version or None,
             parent_request_id=parent,
         )
         db.add(record)
@@ -95,9 +97,11 @@ def generate(
         db.add_all(suggestions)
         db.commit()
 
-        notice = "Mock templates only. Photos are not analyzed." if provider.name == "mock" else ""
+        mock = provider.name == "mock"
+        notice = "Mock templates only. Photos are not analyzed." if mock else ""
         if not sentences:
-            notice += " No new suggestions. In mock mode try water or coffee, or start again."
+            hint = "In mock mode try water or coffee" if mock else "Try other words or symbols"
+            notice = f"{notice} No new suggestions. {hint}, or start again.".strip()
 
         return GenerationOutput(
             request_id=record.id,

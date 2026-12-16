@@ -5,15 +5,21 @@ answers, the backend gets ProviderUnavailable with a fixed message; the details 
 in `last` for the operator log, which never holds the user's input or photo.
 """
 
+import logging
 from pathlib import Path
 from time import perf_counter
 
 from app.providers.base import GeneratedSentences, ProviderUnavailable
 from app.schemas import SuggestionInput
 from src.ai.chain import ATTEMPT_S, DEADLINE_S, AllProvidersFailed, ProviderChain, UsageStore
+from src.ai.gemini_common import PROMPT_VERSION
 from src.ai.images import jpeg_bytes_to_384
 from src.ai.providers import Request
 from src.ai.registry import build_entries
+
+# Operator log (REQ-OBS-001): model names, outcomes and timing only. Never the user's
+# symbols, intention, scene text, photo or any key.
+log = logging.getLogger("app.ai")
 
 
 class ChainProvider:
@@ -66,13 +72,29 @@ class ChainProvider:
             raise ProviderUnavailable("No AI provider is available.") from None
         self.remember(outcome.result.provider, outcome.attempts, start, False)
         # An answer that was not JSON is already an empty list here: "no suggestions".
-        return GeneratedSentences(outcome.result.sentences, outcome.result.image_analyzed)
+        return GeneratedSentences(
+            outcome.result.sentences,
+            outcome.result.image_analyzed,
+            model=outcome.result.provider,
+            prompt_version=PROMPT_VERSION,
+        )
 
     def remember(self, provider, attempts, start: float, deadline_reached: bool) -> None:
         # One assignment of a new dict, so parallel requests never see a half-written one.
-        self.last = {
+        last = {
             "provider": provider,
             "attempts": [{"provider": a.provider, "outcome": a.outcome} for a in attempts],
             "latency_ms": int((perf_counter() - start) * 1000),
             "deadline_reached": deadline_reached,
         }
+        self.last = last
+        steps = "; ".join(f"{a['provider']}: {a['outcome']}" for a in last["attempts"])
+        if provider:
+            log.info("AI answer from %s in %d ms [%s]", provider, last["latency_ms"], steps)
+        else:
+            log.warning(
+                "AI unavailable after %d ms, deadline reached: %s [%s]",
+                last["latency_ms"],
+                deadline_reached,
+                steps,
+            )
