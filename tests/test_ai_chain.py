@@ -22,6 +22,7 @@ from src.ai.providers import (
     clean_sentences,
     sentences_from_text,
 )
+from src.ai.registry import VENDORS, build_provider
 
 DAILY_429 = json.dumps(
     {
@@ -131,6 +132,50 @@ def test_openai_compatible_404_is_a_retired_model():
     )
     with pytest.raises(ModelRetired):
         provider.generate(Request(["water"]))
+
+
+OPENAI_ANSWER = {"choices": [{"message": {"content": '{"sentences": ["A coffee, please."]}'}}]}
+
+
+@pytest.fixture
+def option_bodies(monkeypatch):
+    """Builds a spec with fake keys and returns the request body it sends."""
+    keys = {"GROQ_API_KEY": "fake-key", "ZAI_API_KEY": "fake-key", "NVIDIA_API_KEY": "fake-key"}
+    # The registry also reads the developer's .env file; the tests must not.
+    monkeypatch.setattr("src.ai.registry.env_value", lambda name: keys.get(name, ""))
+
+    def body_for(spec):
+        seen = {}
+
+        def handler(request):
+            seen["body"] = json.loads(request.content)
+            return httpx.Response(200, json=OPENAI_ANSWER)
+
+        provider = build_provider(spec, httpx.MockTransport(handler))
+        result = provider.generate(Request(["coffee"], jpeg=b"\xff\xd8jpeg"))
+        assert result.sentences == ["A coffee, please."]
+        return seen["body"]
+
+    return body_for
+
+
+def test_model_options_reach_the_request_body(option_bodies):
+    body = option_bodies("groq:qwen/qwen3.8-27b")
+    assert body["reasoning_effort"] == "none" and body["reasoning_format"] == "hidden"
+    assert body["response_format"] == {"type": "json_object"}
+    body = option_bodies("zai:glm-5.3-flash")
+    assert body["max_tokens"] == 1500 and body["reasoning_effort"] == "low"
+    body = option_bodies("nvidia:qwen/qwen4-35b-a3b")
+    assert body["max_tokens"] == 1500 and "reasoning_effort" not in body
+    body = option_bodies("groq:some/other-model")
+    assert "reasoning_effort" not in body and body["max_tokens"] == VENDORS["groq"].max_tokens
+
+
+def test_model_options_are_kept_for_text_only_spec(option_bodies):
+    body = option_bodies("groq:qwen/qwen3.8-27b@text")
+    assert body["reasoning_effort"] == "none" and body["reasoning_format"] == "hidden"
+    assert isinstance(body["messages"][1]["content"], str)  # the photo was not sent
+    assert option_bodies("zai:glm-5.3-flash@text")["max_tokens"] == 1500
 
 
 def test_ollama_missing_model_and_no_server():
