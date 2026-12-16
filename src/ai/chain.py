@@ -3,9 +3,16 @@
 Order matters: the first provider that is not cooling down, not over its daily cap and
 not switched off by the circuit breaker gets the request. Daily counts and cooldowns
 are kept in a small JSON file so separate runs of the scripts share the same quota view.
+
+Timing (remaining work plan, WP3): one deadline covers all attempts of a request, and
+one attempt gets at most `attempt_s` and never more than the time left. The backend
+runs requests in a thread pool, so the shared counters are changed under a lock; the
+lock is never held during a model call.
 """
 
 import json
+import os
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -18,6 +25,9 @@ from src.ai.providers import ProviderError, RateLimited, Request, Result
 # one hour late, which only makes the cap more careful.
 QUOTA_DAY = timezone(timedelta(hours=-8))
 DEFAULT_COOLDOWN_S = 60.0
+DEADLINE_S = 20.0  # all attempts of one request; provisional until the W9 latencies
+ATTEMPT_S = 10.0
+MIN_ATTEMPT_S = 1.0  # with less time left, a call cannot finish
 FAILURES_BEFORE_PAUSE = 3
 PAUSE_S = 300.0
 
@@ -37,10 +47,13 @@ class UsageStore:
     def __init__(self, path: Path | None):
         self.path = path
         self.data = {"day": "", "counts": {}, "cooldown_until": {}}
-        if path and path.exists():
+        self.load()
+
+    def load(self) -> None:
+        if self.path and self.path.exists():
             try:
-                self.data.update(json.loads(path.read_text(encoding="utf-8")))
-            except ValueError:
+                self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
+            except (ValueError, OSError):
                 pass  # A broken file only loses today's counts.
 
     def roll(self, now: float) -> None:
@@ -52,6 +65,13 @@ class UsageStore:
         return self.data["counts"].get(name, 0)
 
     def add(self, name: str) -> None:
+        # An evaluation run and the scripts may use the file at the same time: read the
+        # other program's counts again before writing, so they are not overwritten.
+        day = self.data["day"]
+        self.load()
+        if self.data["day"] != day:
+            self.data["day"] = day
+            self.data["counts"] = {}
         self.data["counts"][name] = self.count(name) + 1
         self.save()
 
@@ -59,25 +79,38 @@ class UsageStore:
         return self.data["cooldown_until"].get(name, 0.0)
 
     def cool_down(self, name: str, until: float) -> None:
+        day, counts = self.data["day"], self.data["counts"]
+        self.load()
+        if self.data["day"] != day:
+            self.data["day"], self.data["counts"] = day, counts
         self.data["cooldown_until"][name] = until
         self.save()
 
     def save(self) -> None:
         if self.path:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps(self.data, indent=1), encoding="utf-8")
+            # Write a full copy and swap it in, so a crash never leaves half a file.
+            temp = self.path.with_name(self.path.name + ".tmp")
+            temp.write_text(json.dumps(self.data, indent=1), encoding="utf-8")
+            os.replace(temp, self.path)
 
 
 @dataclass
 class Entry:
     provider: object
     daily_cap: int | None = None  # None: no local cap (Ollama)
+    attempt_s: float | None = None  # None: the chain's limit; a local model needs more
     failures: int = 0
     paused_until: float = 0.0
 
     @property
     def name(self) -> str:
         return self.provider.name
+
+    @property
+    def quota(self) -> str:
+        # The text-only form of a model uses the same vendor quota as the model itself.
+        return self.provider.name.removesuffix("@text")
 
 
 @dataclass
@@ -93,46 +126,67 @@ class ChainResult:
 
 
 class AllProvidersFailed(Exception):
-    def __init__(self, attempts: list[Attempt]):
+    def __init__(self, attempts: list[Attempt], deadline_reached: bool = False):
         super().__init__("No provider could generate suggestions.")
         self.attempts = attempts
+        self.deadline_reached = deadline_reached
 
 
 class ProviderChain:
-    def __init__(self, entries: list[Entry], usage: UsageStore, budget_s: float = 60.0, clock=time):
+    def __init__(
+        self,
+        entries: list[Entry],
+        usage: UsageStore,
+        budget_s: float = DEADLINE_S,
+        clock=time,
+        attempt_s: float = ATTEMPT_S,
+    ):
         self.entries = entries
         self.usage = usage
         self.budget_s = budget_s
+        self.attempt_s = attempt_s
         self.clock = clock
+        self.lock = threading.Lock()
 
     def skip_reason(self, entry: Entry, now: float) -> str:
-        if self.usage.cooldown_until(entry.name) > now:
-            wait = self.usage.cooldown_until(entry.name) - now
+        if self.usage.cooldown_until(entry.quota) > now:
+            wait = self.usage.cooldown_until(entry.quota) - now
             return f"skipped: quota cooldown, {wait:.0f} s left"
-        if entry.daily_cap is not None and self.usage.count(entry.name) >= entry.daily_cap:
+        if entry.daily_cap is not None and self.usage.count(entry.quota) >= entry.daily_cap:
             return f"skipped: local daily cap {entry.daily_cap} reached"
         if entry.paused_until > now:
             return "skipped: paused after repeated failures"
         return ""
 
+    def reserve(self, entry: Entry, now: float) -> str:
+        """Check the entry and count the call in one step, so parallel requests cannot
+        pass the daily cap together. Returns the reason to skip, or ""."""
+        with self.lock:
+            self.usage.roll(now)
+            reason = self.skip_reason(entry, now)
+            # Count before calling: a failed request still uses the provider's quota.
+            if not reason and entry.daily_cap is not None:
+                self.usage.add(entry.quota)
+            return reason
+
     def generate(self, request: Request) -> ChainResult:
         start = self.clock()
-        self.usage.roll(start)
         attempts = []
+        deadline_reached = False
         for entry in self.entries:
             now = self.clock()
-            if now - start > self.budget_s:
-                attempts.append(Attempt(entry.name, "skipped: time budget used"))
+            left = self.budget_s - (now - start)
+            if left < MIN_ATTEMPT_S:
+                deadline_reached = True
+                attempts.append(Attempt(entry.name, "skipped: deadline reached"))
                 continue
-            reason = self.skip_reason(entry, now)
+            reason = self.reserve(entry, now)
             if reason:
                 attempts.append(Attempt(entry.name, reason))
                 continue
-            # Count before calling: a failed request still uses the provider's quota.
-            if entry.daily_cap is not None:
-                self.usage.add(entry.name)
+            limit = min(entry.attempt_s or self.attempt_s, left)
             try:
-                result = entry.provider.generate(request)
+                result = entry.provider.generate(request, timeout_s=limit)
             except RateLimited as error:
                 # No retry loop on 429: wait out the delay and use the next provider now.
                 now = self.clock()
@@ -140,31 +194,46 @@ class ProviderChain:
                     until = next_quota_day(now)
                 else:
                     until = now + (error.retry_after_s or DEFAULT_COOLDOWN_S)
-                self.usage.cool_down(entry.name, until)
+                with self.lock:
+                    self.usage.cool_down(entry.quota, until)
                 attempts.append(Attempt(entry.name, str(error)))
                 continue
-            except ProviderError as error:
-                entry.failures += 1
-                if entry.failures >= FAILURES_BEFORE_PAUSE:
-                    entry.paused_until = self.clock() + PAUSE_S
-                    entry.failures = 0
-                attempts.append(Attempt(entry.name, str(error)))
+            except Exception as error:  # noqa: BLE001 - one broken model must not stop the chain
+                with self.lock:
+                    entry.failures += 1
+                    if entry.failures >= FAILURES_BEFORE_PAUSE:
+                        entry.paused_until = self.clock() + PAUSE_S
+                        entry.failures = 0
+                # Only our own errors have a text that is safe to show.
+                if isinstance(error, ProviderError):
+                    text = str(error)
+                else:
+                    text = f"{entry.name}: unexpected error ({type(error).__name__})"
+                attempts.append(Attempt(entry.name, text))
                 continue
-            entry.failures = 0
+            with self.lock:
+                entry.failures = 0
+            # The connection phase has its own limit, so an answer can arrive a little
+            # late. The contract is one deadline, so a late answer is not used.
+            if self.clock() - start > self.budget_s:
+                deadline_reached = True
+                attempts.append(Attempt(entry.name, "answered after the deadline"))
+                break
             attempts.append(Attempt(entry.name, "ok"))
             return ChainResult(result, attempts)
         # Never fall back to mock templates: they would look like a real AI answer.
-        raise AllProvidersFailed(attempts)
+        raise AllProvidersFailed(attempts, deadline_reached)
 
     def status(self) -> list[str]:
         now = self.clock()
-        self.usage.roll(now)
+        with self.lock:
+            self.usage.roll(now)
         lines = []
         for entry in self.entries:
             cap = (
                 "no cap"
                 if entry.daily_cap is None
-                else f"{self.usage.count(entry.name)}/{entry.daily_cap}"
+                else f"{self.usage.count(entry.quota)}/{entry.daily_cap}"
             )
             state = self.skip_reason(entry, now) or "ready"
             lines.append(f"{entry.name:34} {cap:>8}  {state}")

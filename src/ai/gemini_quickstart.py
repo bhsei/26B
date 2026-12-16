@@ -15,11 +15,10 @@ import argparse
 import base64
 import json
 from datetime import UTC, datetime
-from io import BytesIO
 from pathlib import Path
 
 import httpx
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from src.ai.gemini_common import (
     DEFAULT_MODEL,
@@ -36,27 +35,7 @@ from src.ai.gemini_common import (
     save_records,
     thinking_config,
 )
-
-
-def synthetic_cafe_photo() -> Image.Image:
-    """A drawn café table with a cup and a glass; no real photo is needed."""
-    image = Image.new("RGB", (640, 480), (232, 218, 196))
-    draw = ImageDraw.Draw(image)
-    draw.rectangle((0, 300, 640, 480), fill=(140, 96, 60))
-    draw.text((230, 40), "CAFE  MENU: coffee  tea  water", fill=(40, 40, 40))
-    draw.rectangle((180, 220, 260, 300), fill=(250, 250, 250), outline=(80, 80, 80))
-    draw.ellipse((260, 240, 290, 270), outline=(80, 80, 80), width=5)
-    draw.polygon([(400, 180), (460, 180), (450, 300), (410, 300)], fill=(200, 225, 240))
-    return image
-
-
-def to_jpeg_384(image: Image.Image) -> bytes:
-    # Small upload; the token cost is set by mediaResolution=LOW in the request.
-    image = image.convert("RGB")
-    image.thumbnail((384, 384))
-    output = BytesIO()
-    image.save(output, format="JPEG", quality=85)
-    return output.getvalue()
+from src.ai.images import synthetic_cafe_photo, to_jpeg_384
 
 
 def user_parts(symbols, intention, scene, avoid, jpeg: bytes | None) -> list[dict]:

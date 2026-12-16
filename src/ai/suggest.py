@@ -17,46 +17,23 @@ from pathlib import Path
 
 from PIL import Image
 
-from src.ai.chain import AllProvidersFailed, Entry, ProviderChain, UsageStore
+from src.ai.chain import DEADLINE_S, AllProvidersFailed, ProviderChain, UsageStore
 from src.ai.gemini_common import ROOT, env_value
-from src.ai.gemini_quickstart import synthetic_cafe_photo, to_jpeg_384
-from src.ai.providers import GeminiProvider, OllamaProvider, OpenAICompatibleProvider, Request
+from src.ai.images import synthetic_cafe_photo, to_jpeg_384
+from src.ai.providers import Request
+from src.ai.registry import build_entries
 from src.ai.retrieval import MemoryStore
 
 DATA = ROOT / "ai_data"
-# Each Gemini model has its own free quota (20 a day measured for 3.5 Flash), so
-# several models on one key multiply the daily requests before the local backup.
+# Each Gemini model has its own free quota, so several models on one key multiply the
+# daily requests. Hosted models only: a local model cannot answer inside the deadline
+# (remaining work plan, WP3) and is added by hand with --order and a longer --budget.
 DEFAULT_ORDER = (
     "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite,"
-    "gemini:gemini-3.5-flash,gemini:gemini-3.8-flash,ollama:qwen3-vl:2b"
+    "gemini:gemma-4-26b-a4b-it@text,gemini:gemini-3.5-flash"
 )
 DEFAULT_DAILY_CAP = 16  # 80 % of the measured 20 per day, so a demo never hits the limit
-ZAI_URL = "https://api.z.ai/api/paas/v4"
-
-
-def build_entries(order: str, daily_cap: int) -> tuple[list[Entry], list[str]]:
-    """Providers from "kind:model,..."; missing keys are reported, not fatal."""
-    entries, notes = [], []
-    gemini_key = env_value("GEMINI_API_KEY")
-    for spec in filter(None, (s.strip() for s in order.split(","))):
-        kind, _, model = spec.partition(":")
-        if kind == "gemini":
-            if not gemini_key:
-                notes.append(f"{spec}: left out, GEMINI_API_KEY is not set")
-                continue
-            entries.append(Entry(GeminiProvider(model, gemini_key), daily_cap))
-        elif kind == "ollama":
-            url = env_value("OLLAMA_URL") or "http://127.0.0.1:11434"
-            entries.append(Entry(OllamaProvider(model, url), None))
-        elif kind == "zai":
-            key = env_value("ZAI_API_KEY")
-            if not key:
-                notes.append(f"{spec}: left out, ZAI_API_KEY is not set")
-                continue
-            entries.append(Entry(OpenAICompatibleProvider("zai", ZAI_URL, model, key), daily_cap))
-        else:
-            notes.append(f"{spec}: unknown provider kind (use gemini, ollama or zai)")
-    return entries, notes
+LOCAL_ATTEMPT_S = 180.0  # the first local call loads the model on the CPU
 
 
 def show(attempt) -> None:
@@ -75,7 +52,9 @@ def main() -> int:
     parser.add_argument("--avoid", nargs="*", default=[], help="sentences already shown")
     parser.add_argument("--order", default=env_value("AI_PROVIDER_ORDER") or DEFAULT_ORDER)
     parser.add_argument("--daily-cap", type=int, default=DEFAULT_DAILY_CAP)
-    parser.add_argument("--budget", type=float, default=240.0, help="seconds for all attempts")
+    parser.add_argument(
+        "--budget", type=float, default=DEADLINE_S, help="seconds for all attempts together"
+    )
     parser.add_argument("--memory", type=Path, default=DATA / "accepted.jsonl")
     parser.add_argument("--no-reuse", action="store_true", help="always call a model")
     parser.add_argument("--no-examples", action="store_true", help="no RAG examples in prompt")
@@ -83,7 +62,7 @@ def main() -> int:
     parser.add_argument("--status", action="store_true", help="show quota state and exit")
     args = parser.parse_args()
 
-    entries, notes = build_entries(args.order, args.daily_cap)
+    entries, notes = build_entries(args.order, args.daily_cap, LOCAL_ATTEMPT_S)
     for note in notes:
         print(note)
     chain = ProviderChain(entries, UsageStore(DATA / "usage.json"), budget_s=args.budget)

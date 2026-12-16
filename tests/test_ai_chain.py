@@ -3,7 +3,13 @@ import json
 import httpx
 import pytest
 
-from src.ai.chain import AllProvidersFailed, Entry, ProviderChain, UsageStore, next_quota_day
+from src.ai.chain import (
+    AllProvidersFailed,
+    Entry,
+    ProviderChain,
+    UsageStore,
+    next_quota_day,
+)
 from src.ai.providers import (
     GeminiProvider,
     OllamaProvider,
@@ -52,9 +58,11 @@ class Fake:
         self.name = name
         self.outcomes = list(outcomes)
         self.calls = 0
+        self.timeouts = []
 
-    def generate(self, request):
+    def generate(self, request, timeout_s=None):
         self.calls += 1
+        self.timeouts.append(timeout_s)
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
