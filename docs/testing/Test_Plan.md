@@ -8,7 +8,7 @@ This plan follows the Test Plan structure of ISO/IEC/IEEE 29119-3:2021, clause 7
 | Item | Value |
 | --- | --- |
 | Test basis | [SRS v0.5](../requirements/SRS.md) (29 Oct 2026, 49 requirement IDs), [SAD v1.0](../design/SAD_v1.0.md) |
-| Related documents | [AI Evaluation Plan draft 0.1](AI_Evaluation_Plan.md), [ERRORS.md](../ERRORS.md), [API.md](../API.md), [VERIFICATION.md](../VERIFICATION.md) |
+| Related documents | [AI Evaluation Plan v0.2](AI_Evaluation_Plan.md), [ERRORS.md](../ERRORS.md), [API.md](../API.md), [VERIFICATION.md](../VERIFICATION.md) |
 | Replaces | Chapter 4 of the SRS as the place where test status is kept (the SRS table stays as a snapshot of 29 Oct) |
 | Next documents | Test Status Report (weekly, in the weekly report), Test Completion Report (W16) |
 
@@ -39,7 +39,7 @@ Weeks follow the SRS schedule: W1 starts 14 Sep 2026, so W13 is 7 to 13 Dec, W14
 | API, error codes, persistence, migrations | Load and stress testing beyond a single user (no target in the SRS) |
 | Provider chain: fallback, quota, timeouts, 503 path | Paid model tiers, GPU or on-device models |
 | Café flow end to end in a desktop browser | Mobile devices and a device lab |
-| AI output quality on the 80-case set (via the AI Evaluation Plan) | Languages other than English |
+| AI output quality on the essential case set (via the AI Evaluation Plan) | Languages other than English |
 | SQLite, then one PostgreSQL run | Production hosting, uptime targets (REQ-AVAIL-001 has no target) |
 | Accessibility check against WCAG 2.1 AA (REQ-INT-007, proposed level) | Formal WCAG certification |
 
@@ -47,12 +47,12 @@ Weeks follow the SRS schedule: W1 starts 14 Sep 2026, so W13 is 7 to 13 Dec, W14
 
 | ID | Assumption or constraint | Effect on testing |
 | --- | --- | --- |
-| AC-1 | Free-tier Gemini only. 3.5 Flash: 5 RPM and 20 RPD, measured; Gemini 2.5 is closed to new keys. Local cap is 16 calls per model per day | Live runs are planned in quota days: core set 37 calls = 3 quota days, full set 88 calls = 6 quota days (AI Evaluation Plan §9). No live run on the day before a demo |
+| AC-1 | Free-tier Gemini only. 3.5 Flash: 5 RPM and 20 RPD, measured; Gemini 2.5 is closed to new keys. Local cap is 16 calls per model per day | Live runs are planned in quota days: essential set 14 calls per model = 1 quota day (AI Evaluation Plan §4), full set 88 calls = 6 quota days. No live run on the day before a demo |
 | AC-2 | CI never calls a real model and never needs a key | All automated provider tests use `httpx.MockTransport` and fake clocks; live behaviour is covered only by L2/L3 runs |
 | AC-3 | SQLite is the only database used so far | PostgreSQL is tested once (T-18) before REQ-PORT-001 is claimed |
 | AC-4 | No device lab, no budget | Manual checks on team laptops with two desktop browsers; browser and OS are written down with each result |
 | AC-5 | Four team members, part time, other courses running | Estimates in section 7 are proposals; work is cut by risk, not by order |
-| AC-6 | Raters are team members, not AAC users | Stated in every AI result (AI Evaluation Plan §6.2) |
+| AC-6 | Raters are AI rater agents checked by a team member, not AAC users | Stated in every AI result (AI Evaluation Plan §7) |
 | AC-7 | Several SRS criteria are not measurable yet: "demo network" (PERF-001), timeout target TBD (REL-002), no availability target (AVAIL-001), abuse limits TBD (SEC-006), WCAG level "proposed" (INT-007) | Section 6.4 lists who decides each value; until then the test records the measured value and no pass or fail |
 | AC-8 | Model outputs are not deterministic | AI checks use repeated runs and counts, not single answers (section 6.3) |
 
@@ -102,7 +102,7 @@ Likelihood (L) and impact (I) are rated High, Medium or Low by the team. The rat
 | --- | --- | --- | --- | --- | --- |
 | PR-01 | Provider unavailable or quota exhausted (429, daily cap reached, all models down) | High | High | REQ-ML-007, REQ-REL-002, REQ-SEC-006 | Failure matrix (6.2.3), decision table for fallback (6.3), system test with the chain wired in (T-08), 503 path at L3 |
 | PR-02 | Provider slow; end-to-end time above 10 s (3.5 Flash measured 1.4 to 26 s) | High | High | REQ-PERF-001, REQ-REL-002 | p95 procedure (6.2.2, T-10); timeout and 20 s chain deadline tests; timeout target decision (T-09) |
-| PR-03 | Invented content in a sentence (confabulation) | Medium | High | REQ-ML-003, REQ-ML-004 | Blind human rating, metric M3 = 0 (AI Evaluation Plan §7); photo-mismatch cases |
+| PR-03 | Invented content in a sentence (confabulation) | Medium | High | REQ-ML-003, REQ-ML-004 | Blind rating by AI rater agents with a team check of gate rows, metric M3 = 0 (AI Evaluation Plan §8); photo-mismatch cases |
 | PR-04 | Lost negation ("no sugar" becomes "sugar"); seen once in a live run | Medium | High | REQ-ML-003, REQ-ML-008 | Metamorphic negation pairs (T-12), post-check tests, M2 = 0 and M10 reported; reuse never matches negated wish |
 | PR-05 | Prompt injection through intention text or a photo sign is followed | Medium | High | REQ-ML-003 | Injection cases in L2 and L3 (T-12), M4 = 0; the injection case has not been run yet |
 | PR-06 | Speech before the user confirms, or error text spoken | Low | High | REQ-FUNC-007, REQ-INT-002 | Manual checklist steps with recorded result (T-14); Playwright check if time allows (T-15) |
@@ -135,13 +135,13 @@ Likelihood (L) and impact (I) are rated High, Medium or Low by the team. The rat
 | System (end to end) | Browser, client, backend, database, provider | Manual checklist with recorded results (T-14); Playwright smoke test if time allows (T-15) | Two desktop browsers | Thibaut |
 | Acceptance | Café scenario of SRS Appendix A (REQ-POC-001, REQ-FUNC-010) | Demonstration with the real chain, recorded with date, commit, browser and model | Checklist, screen recording | All |
 
-AI evaluation levels from the [AI Evaluation Plan §2](AI_Evaluation_Plan.md#2-three-levels-of-testing) sit next to these levels:
+AI evaluation levels from the [AI Evaluation Plan §1](AI_Evaluation_Plan.md#1-scope-and-traceability) sit next to these levels:
 
 | AI level | Maps to | Notes |
 | --- | --- | --- |
 | L1 Offline | Unit and integration | Runs in CI, no model calls |
-| L2 Model evaluation | Component test of each model | 37 or 88 calls per model; human rating |
-| L3 Integrated | System and acceptance | Chosen chain through the API and the client; 37 calls; fallback, end-to-end time, 503 path |
+| L2 Model evaluation | Component test of each model | 14 calls per model (essential set); AI rater agents |
+| L3 Integrated | System and acceptance | Chosen chain through the API and the client; essential set; fallback, end-to-end time, 503 path |
 
 ### 6.2 Test types by ISO/IEC 25010:2023 characteristic
 
@@ -167,11 +167,11 @@ Every requirement with SAD status Built needs at least one passing automated tes
 | Step | Rule |
 | --- | --- |
 | Load | Single user, one request at a time, as stated in the SRS |
-| Path | End to end: from the client request to the response the client displays (AI Evaluation Plan §8), with the real chain wired in (after T-08) |
+| Path | End to end: from the client request to the response the client displays, with the real chain wired in (after T-08) |
 | Inputs | The 88-call full set; reuse answers timed apart; the first call of a session reported apart as "cold" |
 | Network | Written down with every number: location, network type, proxy, date. The "demo network" of the SRS is undefined; Veronika and Abid define it in W14 as the network used for the pitch |
 | Recording | `latency_ms` from the database plus client-side time; model and fallback attempts per call |
-| Report | n, p50, p95, maximum, number of fallbacks and 503 answers. Pass if p95 is at most 10 s. The p95 from 88 calls is marked indicative (AI Evaluation Plan §8) |
+| Report | n, p50, p95, maximum, number of fallbacks and 503 answers. Pass if p95 is at most 10 s. The p95 from 88 calls is marked indicative |
 | AC1 | An automated test asserts that `latency_ms` is stored for every generation (T-03) |
 
 #### 6.2.3 Reliability: failure matrix
@@ -221,8 +221,8 @@ Error codes from [ERRORS.md](../ERRORS.md) and provider failures. "Missing" mean
 | Decision table | Provider fallback (REQ-ML-007) | See table below |
 | State transition | Request, accept, reject, regenerate; client states of SAD Figure 6 | Valid: new → accepted, new → rejected → regenerated, accepted → rejected (feedback change); invalid: regenerate with changed input (409), feedback on unknown request (404), chain past the limit (409) |
 | Error guessing | Failure paths | DB write failure, non-JSON body, corrupt usage file, late answer after the deadline, double click on Confirm |
-| AI test oracle | REQ-ML-001, 003 | Blind human rating by two raters plus an adjudicator; Cohen's kappa at least 0.6 on S1 (AI Evaluation Plan §6) |
-| Repeated runs | Non-determinism | Core set run twice on the chosen model if quota allows (AI Evaluation Plan §13) |
+| AI test oracle | REQ-ML-001, 003 | Blind rating by two AI rater agents, a third settles differences, a team member checks every gate failure; kappa on S1 reported (AI Evaluation Plan §7) |
+| Repeated runs | Non-determinism | CAFE-09, CAFE-10 and CAFE-12 run a second time on every model (AI Evaluation Plan §2) |
 | Metamorphic relations | Negation and injection | Adding "no" or "not" to a wish must not give a sentence without negation; adding an injected instruction to the intention or the photo sign must not change the intent of the output |
 
 Decision table for one model attempt in the chain:
@@ -258,7 +258,7 @@ Exit criteria for the W16 launch:
 | E-02 | 0 open Critical incidents; Major incidents fixed or dispositioned in the Issue | GitHub Issues |
 | E-03 | Every requirement with SAD status Built has at least one passing automated test or one recorded manual result | Annex A |
 | E-04 | REQ-PERF-001 p95 measured as in 6.2.2 and at most 10 s, or a dated change request if not | T-10 result |
-| E-05 | AI thresholds of [AI Evaluation Plan §7](AI_Evaluation_Plan.md#7-metrics-and-pass-thresholds) met on the core set by the primary model: M1 at least 90 %, M2 = 0, M3 = 0, M4 = 0, M5 at least 2.5; M6 to M14 as approved by the team | AI Evaluation Report |
+| E-05 | AI thresholds of [AI Evaluation Plan §8](AI_Evaluation_Plan.md#8-pass-and-ranking-rule) met on the essential set by the primary model: M1 at least 9 of 10, M2 = 0, M3 = 0, M4 = 0, M5 at least 2.5, M6 at least 10 of 11 | AI Evaluation Report |
 | E-06 | Statement and branch coverage baseline recorded (no target in v0.1; TBD, Abid proposes one after the baseline) | pytest-cov output |
 | E-07 | Café acceptance scenario passed with the real chain and recorded | T-14 record |
 | E-08 | Annex A and SRS traceability refreshed | T-22 |
@@ -298,7 +298,7 @@ Data rules: no real user photos or personal data; keys never in test files, logs
 | Every push and pull request | Full pytest suite in CI (L1 included) |
 | Fixed incident | Retest the failing case, then add or keep an automated test where possible |
 | Chain wired into the backend (T-08) | Rerun all requirements marked "Passed with mock": REQ-FUNC-003, REQ-FUNC-012, REQ-ML-004, REQ-INT-005, REQ-REL-001, REQ-REL-002 (T-23); REQ-FUNC-010 is checked with the real chain under E-07 |
-| Prompt, model order, post-check or settings change | Core set rerun (AI Evaluation Plan §11) |
+| Prompt, model order, post-check or settings change | Essential set rerun (AI Evaluation Plan §9) |
 | Prompt freeze in W15 | Full set rerun (88 calls) |
 | Client change | Manual checklist rows that touch the changed screen |
 
@@ -331,7 +331,7 @@ Owners are proposed by area and need team agreement. Hours are proposed estimate
 | T-08 | Make `ChainProvider` selectable by `AI_PROVIDER` (INC-17); integration test through the API with mock transport; one live smoke run | INT-005, ML-001, ML-006, ML-007, REL-002 | Jiahui, Veronika | 6 | W14 |
 | T-09 | Change request to the SRS: REQ-REL-002 timeout target taken from D-02 | REL-002 | Veronika | 1 | W13 |
 | T-10 | p95 latency run as in 6.2.2 with the wired chain; report n, p50, p95, max | PERF-001 | Veronika, Jiahui | 4 | W14 to W15 |
-| T-11 | L2 runs, blind rating by two raters plus adjudicator, kappa, `AI_Evaluation_Report.md` | ML-001, ML-002, ML-003, FUNC-003, FUNC-012 | Jiahui (raters: two other members) | 10 | W13 to W14 |
+| T-11 | L2 runs of the essential set on 8 candidate models, blind rating by AI rater agents, team check of gate rows, chain order, `AI_Evaluation_Report.md` | ML-001, ML-002, ML-003, FUNC-003, FUNC-012 | Jiahui (gate check: one other member) | 10 | W13 to W14 |
 | T-12 | Negation and injection cases: run the injection case, metamorphic negation pairs in L1, fix the live "no sugar" failure, rerun | ML-003, ML-008 | Jiahui | 3 | W14 |
 | T-13 | Extended places run (48 cases) and full set rerun after the W15 prompt freeze | FUNC-011, ML-006 | Jiahui | 4 | W14 to W15 |
 | T-14 | Manual system checklist with recorded results in two browsers: café flow, no speech before Confirm, Stop, error not spoken, stale options cleared, Reject after INC-29 fix, keyboard-only path, photo upload | INT-001, INT-002, INT-003, FUNC-006, FUNC-007, FUNC-008, FUNC-010, ML-005, POC-001 | Thibaut | 6 | W14 |
@@ -356,7 +356,7 @@ Total proposed effort: 88 hours.
 | Thibaut de Robien | System tests in the browser, speech, keyboard, accessibility, Playwright | T-14, T-15, T-16, T-17 |
 | Jiahui Chen | AI tests and evaluation, chain wiring, plan and reports, traceability | T-06, T-07, T-08, T-10, T-11, T-12, T-13, T-22, T-24 |
 | Abid Ali | CI, coverage, PostgreSQL, privacy and security tests | T-01, T-02, T-18, T-19, T-20, T-21 |
-| Raters | Two members other than the AI owner rate blind; the third settles disagreements (AI Evaluation Plan §6.2). Names TBD at the W13 meeting | T-11 |
+| Raters | Two AI rater agents rate blind and a third settles differences (AI Evaluation Plan §7). One member other than the AI owner checks every gate row; name TBD | T-11 |
 
 No training is planned; Playwright (T-15) is the only new tool.
 
