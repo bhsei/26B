@@ -12,6 +12,7 @@ from src.ai.chain import (
 )
 from src.ai.providers import (
     GeminiProvider,
+    ModelRetired,
     OllamaProvider,
     OpenAICompatibleProvider,
     RateLimited,
@@ -109,6 +110,27 @@ def test_gemini_timeout_becomes_unavailable_without_details():
 
     with pytest.raises(Unavailable, match="timed out"):
         gemini(handler).generate(Request(["water"]))
+
+
+def test_gemini_404_is_a_retired_model_and_other_errors_are_not():
+    not_found = json.dumps({"error": {"code": 404, "status": "NOT_FOUND"}})
+    with pytest.raises(ModelRetired, match="HTTP 404 NOT_FOUND"):
+        gemini(lambda r: httpx.Response(404, text=not_found)).generate(Request(["water"]))
+    with pytest.raises(Unavailable) as error:
+        gemini(lambda r: httpx.Response(503)).generate(Request(["water"]))
+    assert not isinstance(error.value, ModelRetired)
+
+
+def test_openai_compatible_404_is_a_retired_model():
+    provider = OpenAICompatibleProvider(
+        "openrouter",
+        "https://openrouter.example/api/v1",
+        "vendor/old-model",
+        "fake-key",
+        transport=httpx.MockTransport(lambda r: httpx.Response(404)),
+    )
+    with pytest.raises(ModelRetired):
+        provider.generate(Request(["water"]))
 
 
 def test_ollama_missing_model_and_no_server():
@@ -255,3 +277,23 @@ def test_empty_answer_is_a_result_not_a_reason_to_spend_more_quota(tmp_path):
         [Entry(first, None), Entry(second, None)], UsageStore(None), clock=Clock()
     )
     assert chain.generate(Request(["water"])).result.sentences == [] and second.calls == 0
+
+
+def test_chain_stops_calling_a_retired_model_and_uses_the_next(tmp_path):
+    # INC-37: a 404 is not a passing failure, so it is not retried after a pause.
+    clock = Clock()
+    retired = Fake("old", [ModelRetired("old: HTTP 404 NOT_FOUND")])
+    backup = Fake("b", [["Water, please."]] * 3)
+    chain = ProviderChain(
+        [Entry(retired, 16), Entry(backup, 16)], UsageStore(tmp_path / "u.json"), clock=clock
+    )
+    first = chain.generate(Request(["water"]))
+    assert [a.outcome for a in first.attempts] == ["old: HTTP 404 NOT_FOUND", "ok"]
+    clock.now += 3600  # long after the 5 minute pause would end
+    for _ in range(2):
+        outcome = chain.generate(Request(["water"]))
+        assert outcome.attempts[0].outcome == "skipped: model retired (HTTP 404)"
+    assert retired.calls == 1 and backup.calls == 3
+    # The 404 call counted against the cap once; later requests do not spend it.
+    assert chain.usage.count("old") == 1
+    assert "model retired" in chain.status()[0]

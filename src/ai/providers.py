@@ -81,6 +81,11 @@ class Unavailable(ProviderError):
     pass
 
 
+class ModelRetired(Unavailable):
+    """HTTP 404 for the model: it was shut down or renamed (INC-37). Waiting does not
+    help, so the chain stops calling it until the order is changed and the app restarts."""
+
+
 def system_prompt(request: Request, json_rule: bool = False) -> str:
     prompt = SYSTEM_PROMPT
     if request.examples:
@@ -235,9 +240,8 @@ class GeminiProvider:
             raise RateLimited(f"{self.name}: {kind} quota", error.retry_delay_s, error.is_daily)
         if response.status_code != 200:
             error = parse_error(response.status_code, response.text)
-            raise Unavailable(
-                f"{self.name}: HTTP {response.status_code} {error.api_status}".strip()
-            )
+            kind = ModelRetired if response.status_code == 404 else Unavailable
+            raise kind(f"{self.name}: HTTP {response.status_code} {error.api_status}".strip())
         return json_body(self.name, response), perf_counter() - start
 
     def image_part(self, jpeg: bytes) -> dict:
@@ -402,6 +406,8 @@ class OpenAICompatibleProvider:
         # Some free services answer 402 when the free allowance of the moment is used.
         if response.status_code in (429, 402):
             raise RateLimited(f"{self.name}: rate limited", retry_after_header(response))
+        if response.status_code == 404:
+            raise ModelRetired(f"{self.name}: HTTP 404")
         if response.status_code != 200:
             raise Unavailable(f"{self.name}: HTTP {response.status_code}")
         data = json_body(self.name, response)

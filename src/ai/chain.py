@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import time
 
-from src.ai.providers import ProviderError, RateLimited, Request, Result
+from src.ai.providers import ModelRetired, ProviderError, RateLimited, Request, Result
 
 # Gemini resets daily quotas at midnight Pacific time. A fixed UTC-8 is used because
 # Windows Python has no time-zone database by default; in summer the reset is seen
@@ -102,6 +102,7 @@ class Entry:
     attempt_s: float | None = None  # None: the chain's limit; a local model needs more
     failures: int = 0
     paused_until: float = 0.0
+    retired: bool = False  # the model answered 404; kept off until the app restarts
 
     @property
     def name(self) -> str:
@@ -149,6 +150,8 @@ class ProviderChain:
         self.lock = threading.Lock()
 
     def skip_reason(self, entry: Entry, now: float) -> str:
+        if entry.retired:
+            return "skipped: model retired (HTTP 404)"
         if self.usage.cooldown_until(entry.quota) > now:
             wait = self.usage.cooldown_until(entry.quota) - now
             return f"skipped: quota cooldown, {wait:.0f} s left"
@@ -196,6 +199,12 @@ class ProviderChain:
                     until = now + (error.retry_after_s or DEFAULT_COOLDOWN_S)
                 with self.lock:
                     self.usage.cool_down(entry.quota, until)
+                attempts.append(Attempt(entry.name, str(error)))
+                continue
+            except ModelRetired as error:
+                # Not a passing failure: retrying would only spend the daily cap (INC-37).
+                with self.lock:
+                    entry.retired = True
                 attempts.append(Attempt(entry.name, str(error)))
                 continue
             except Exception as error:  # noqa: BLE001 - one broken model must not stop the chain
