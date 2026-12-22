@@ -1,7 +1,18 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -61,6 +72,11 @@ class GenerationRequest(Base):
 
 class Suggestion(Base):
     __tablename__ = "suggestions"
+    __table_args__ = (
+        CheckConstraint("position IN (0, 1, 2)", name="ck_suggestions_position"),
+        UniqueConstraint("request_id", "position", name="uq_suggestions_request_position"),
+        UniqueConstraint("id", "request_id", name="uq_suggestions_id_request"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     request_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("generation_requests.id"), index=True
@@ -71,12 +87,23 @@ class Suggestion(Base):
 
 class Feedback(Base):
     __tablename__ = "feedback"
+    __table_args__ = (
+        CheckConstraint("action IN ('accepted', 'rejected')", name="ck_feedback_action"),
+        CheckConstraint(
+            "(action = 'accepted' AND suggestion_id IS NOT NULL) OR "
+            "(action = 'rejected' AND suggestion_id IS NULL)",
+            name="ck_feedback_selection",
+        ),
+        ForeignKeyConstraint(
+            ["suggestion_id", "request_id"],
+            ["suggestions.id", "suggestions.request_id"],
+            name="fk_feedback_suggestion_request",
+        ),
+    )
     # One current decision per generation request; PUT is retry-safe.
     request_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("generation_requests.id"), primary_key=True
     )
     action: Mapped[str] = mapped_column(String(10))
-    suggestion_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("suggestions.id"), nullable=True
-    )
+    suggestion_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

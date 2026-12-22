@@ -17,7 +17,11 @@ reuse. The W15 update reuses the same dependency for `DELETE /api/history`.
 The five tables are users, auth_sessions, generation_requests, suggestions and
 feedback. `0002` adds account/session tables and nullable legacy ownership;
 `0003` adds request `ai_model` and `prompt_version`. Readiness compares actual
-Alembic heads to the shipped heads. This W15 update changes no table or migration.
+Alembic heads to the shipped heads. The privacy/history update changed no schema.
+The subsequent integrity update adds migration `0004_feedback_integrity` for
+accepted SAD Finding 16, preserving all five tables and existing valid rows.
+It is an accompanying update to branch baseline
+`ede3fef81aa677b70bc30898f7453ba036332268`, pending merge and final CI.
 Relations and foreign keys remain enforced; erasure uses an explicit transaction,
 removing dependent rows and breaking only parent links in rows being erased.
 
@@ -36,9 +40,26 @@ removing dependent rows and breaking only parent links in rows being erased.
 | INC-12 | ARASAAC replacement/source attribution merged in PR 7 | Does not establish every compliance requirement |
 | INC-42 | Lexicon query can appear in the Uvicorn access log | Standard access records redact queries in this update; proxy/custom logs remain deployment work |
 | INC-43, D-08 | No history erasure or retention mechanism | Owner-scoped erasure + explicit retention CLI implemented here; approved period, consent and backup/vendor policy remain open |
+| SAD Finding 16 (Issue 5) | Input/service checks, but missing database integrity rules | Migration 0004 adds named CHECKs, unique suggestion slots and a same-request composite FK; table below separates DB and service rules |
 
 Older Branch/Prototype labels in SAD v1.0 describe its dated baseline. They must
 not be used as evidence of the current code or final requirement completion.
+
+## Data integrity (Finding 16)
+
+`suggestions.position` uses only 0, 1 or 2 and is unique within one request.
+Together these rules limit a request to three stored suggestions. Feedback action
+and action/selection pairing have named database checks. A composite foreign key
+`feedback(suggestion_id, request_id)` references unique
+`suggestions(id, request_id)`, preventing a selection from another request.
+Existing friendly input/service validation and the atomic upsert remain in place.
+
+The current integrity-rule table is in [DATABASE.md](../DATABASE.md#integrity-migration-0004).
+It explicitly leaves sentence-length and user/chain checks in their existing
+services; it does not claim that every domain rule is now a DB constraint.
+The [migration procedure](../DATABASE_INTEGRITY.md) stops on invalid legacy data
+and preserves correct rows during upgrade/downgrade. SQLite and live PostgreSQL
+integrity tests are recorded in [VERIFICATION.md](../VERIFICATION.md).
 
 ## New API and lifecycle policy proposal
 
@@ -63,6 +84,6 @@ references, rollback, multi-batch/cyclic history, retention cutoffs and previews
 and a real local Uvicorn request with query redaction. No test calls a hosted AI.
 
 Still separate: representative live-chain p95, AI gate-row review, real browser
-speech, PostgreSQL, deployment/backup validation, full prompt fingerprinting and
+speech, full PostgreSQL application acceptance, deployment/backup validation, full prompt fingerprinting and
 the remaining SRS/SAD review findings. Team review must reconcile SRS timeout
 wording with D-02 and refresh final requirement traceability.

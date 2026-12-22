@@ -75,7 +75,10 @@ are not browser-observed p95. See [PERFORMANCE.md](docs/PERFORMANCE.md).
 
 The live schema has five tables: users, auth_sessions, generation_requests,
 suggestions and feedback. Migration `0002` added users/sessions and ownership;
-`0003` added `ai_model` and `prompt_version` to requests. Run migrations before
+`0003` added `ai_model` and `prompt_version` to requests; `0004` adds database
+checks, unique suggestion slots and the feedback/request composite foreign key.
+See [database integrity](docs/DATABASE_INTEGRITY.md) before upgrading an existing
+database. Run migrations before
 starting the server; model edits alone do not update a database.
 
 `DELETE /api/history` erases the current user's requests, suggestions and feedback
@@ -106,8 +109,9 @@ node --test --test-timeout=10000 tests/frontend/*.test.cjs
 
 Run migrations/schema checks on a test database when validating a change. The
 Node tests simulate browser behaviour; they do not prove actual audio playback.
-SQLite is the exercised default. PostgreSQL support requires its own live run
-before it is claimed. [VERIFICATION.md](docs/VERIFICATION.md) records the package
+SQLite is the exercised default. Migration 0004 and its integrity tests are also
+verified on a live PostgreSQL server; this is not full PostgreSQL deployment or
+whole-application acceptance. [VERIFICATION.md](docs/VERIFICATION.md) records the package
 checks and their limits; the [Test Plan](docs/testing/Test_Plan.md) remains the
 source of launch criteria.
 

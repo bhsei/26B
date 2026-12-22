@@ -3,6 +3,8 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import event, func, select
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -94,6 +96,10 @@ def test_history_requires_login_and_csrf(client, application):
 
 @pytest.mark.parametrize("reference", ["child", "feedback"])
 def test_foreign_references_fail_without_deleting_other_data(client, application, reference):
+    if reference == "feedback":
+        # This corruption is now impossible on 0004. Exercise the defensive
+        # erasure check on a legacy 0003 database instead of disabling FKs.
+        command.downgrade(Config("alembic.ini"), "0003")
     sessions = application.state.sessions
     other = create_user("other@example.test", "Other-password-123!", sessions)
     with sessions.begin() as db:

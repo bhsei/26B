@@ -2,6 +2,8 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from conftest import sign_in
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -215,6 +217,9 @@ def test_continues_past_candidate_batch_for_matches(client, seed_request):
 def test_rejects_feedback_pointing_to_another_requests_suggestion(
     client, application, seed_request
 ):
+    # Keep coverage of legacy corruption; migration 0004 refuses such rows and
+    # the current schema prevents new cross-request feedback at the DB boundary.
+    command.downgrade(Config("alembic.ini"), "0003")
     source_id, _ = seed_request()
     _, other_ids = seed_request(action="rejected", scene_hint="Elsewhere")
     with application.state.sessions() as db:

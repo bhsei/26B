@@ -22,7 +22,8 @@ endpoint is documented in [REUSE.md](REUSE.md).
 | `app/reuse_schemas.py` | Retrieval input and output schemas. |
 
 Local development uses SQLite by default. `DATABASE_URL` selects the database
-connection. PostgreSQL integration requires a separate verification step.
+connection. Migration 0004 and direct-write integrity tests are verified on both
+SQLite and PostgreSQL; full PostgreSQL application/deployment acceptance is separate.
 Database structure changes are managed through Alembic migrations.
 
 Identifiers are UUID strings. The application creates timestamps in UTC.
@@ -72,8 +73,9 @@ suggestions. It removes duplicate sentences and sentences excluded by the
 regeneration chain before saving the results. A request can therefore have zero
 to three suggestions under the current application rules.
 
-`suggestions.request_id` has an index for request-based lookups. The three-result
-limit is enforced by the application rather than by a table constraint.
+`suggestions.request_id` has an index for request-based lookups. Migration 0004
+also enforces `position IN (0, 1, 2)` and unique `(request_id, position)`, so a
+request cannot have more than three suggestion rows even through direct writes.
 
 ### `feedback`
 
@@ -108,11 +110,12 @@ suggestion.
 | `auth_sessions.user_id` references `users.id` | Revocable server sessions belong to one account. |
 | `suggestions.request_id` references `generation_requests.id` | A request has zero or more suggestion rows; each suggestion belongs to one request. |
 | `feedback.request_id` references `generation_requests.id` | A request has zero or one current feedback row. |
-| `feedback.suggestion_id` references `suggestions.id` | Accepted feedback identifies the selected suggestion. |
+| `feedback(suggestion_id, request_id)` references unique `suggestions(id, request_id)` | Accepted feedback identifies a suggestion belonging to this same request. |
 | `generation_requests.parent_request_id` references `generation_requests.id` | A regeneration request can refer to its previous request. |
 
 The feedback service checks that the selected suggestion belongs to the same
-request. Separate foreign keys alone do not enforce that ownership condition.
+request and returns the existing friendly error. The composite foreign key in
+0004 provides the same request-link rule as a second line at the database boundary.
 
 ## Regeneration chains
 
@@ -203,9 +206,9 @@ separate contract with the AI component.
 
 ### User scope
 
-The current schema has no user ownership field. Initial retrieval should be
-tested locally with synthetic data. User-specific retrieval requires an ownership
-model and authorization rules before working with personal histories.
+Retrieval is scoped by `generation_requests.user_id` and the authenticated
+session. Unowned legacy rows remain inaccessible to user routes. Tests and
+demonstrations continue to use synthetic data while privacy decisions remain open.
 
 ## Users migration 0002
 
@@ -218,7 +221,7 @@ account administration and session expiry.
 
 ## W15 schema and lifecycle update
 
-The current head is 0003_answering_model. It adds nullable ai_model (100 chars)
+Migration 0003_answering_model adds nullable ai_model (100 chars)
 and prompt_version (16 chars) to generation_requests; existing/mock rows can be
 NULL. There are still five tables. Readiness follows shipped Alembic heads.
 
@@ -228,3 +231,28 @@ links are cleared only in rows being erased; external references cause a safe
 conflict and rollback. Authenticated erasure excludes NULL-owner history;
 operator retention can include it. DATA_RETENTION_DAYS defaults to 0, with no
 automatic cleanup. See DATA_PRIVACY.md for whole-chain cutoffs and backup limits.
+
+## Integrity migration 0004
+
+The current head is `0004_feedback_integrity`. It adds no columns or tables;
+the five-table structure and nullable legacy ownership remain unchanged.
+
+| Rule | Database enforcement | API / service enforcement |
+| --- | --- | --- |
+| At most one current feedback per request | Existing feedback primary key | Atomic upsert, unchanged |
+| Action is accepted or rejected | `ck_feedback_action` | `FeedbackInput.action` literal |
+| Accepted has a selection; rejected has none | `ck_feedback_selection` | Existing input validator |
+| Selection belongs to the feedback request | `fk_feedback_suggestion_request` to unique `(id, request_id)` | Existing `SUGGESTION_MISMATCH` validation |
+| Positions use only slots 0, 1, 2 | `ck_suggestions_position` | Generation enumerates validated results |
+| One sentence per slot; at most three rows per request | `uq_suggestions_request_position` plus the position check | Provider-output count validation |
+| Sentence is nonblank and at most 300 characters | No new table check; legacy values stay unchanged | Existing generation validation and defensive reuse filtering |
+| Parent and reuse history belong to the authenticated user | No new composite owner/parent key | Existing owner and chain validation |
+
+The migration checks old data before applying constraints. Violations stop the
+upgrade with aggregate counts, without printing IDs, sentences or input text.
+It does not delete history, pick a winning duplicate or renumber suggestions.
+SQLite rebuilds suggestions and feedback together in a transaction with foreign
+keys enabled; PostgreSQL changes constraints inside its DDL transaction.
+Downgrade to 0003 removes only the added restrictions and preserves valid rows.
+Keep application writes stopped and make a verified backup before either path.
+See [DATABASE_INTEGRITY.md](DATABASE_INTEGRITY.md) for the operator procedure and tests.

@@ -3,7 +3,7 @@
 > **Historical baseline - current backend status:** this v1.0 document retains
 > its original baseline diagrams and Branch/Prototype labels. Read the
 > [W15 backend addendum](SAD_Backend_Update_W15.md) for merged authentication,
-> chain selection, migration 0003, current verification, and the accompanying
+> chain selection, migrations 0003/0004, current verification, and the accompanying
 > privacy/history update. Pending policy decisions remain explicitly open.
 
 
