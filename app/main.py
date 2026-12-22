@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.auth import create_auth_router
 from app.api.feedback import create_feedback_router
 from app.api.health import create_health_router
+from app.api.history import create_history_router
 from app.api.lexicon import create_lexicon_router
 from app.api.reuse import create_reuse_router
 from app.api.suggestions import create_suggestions_router
@@ -17,6 +18,7 @@ from app.auth import make_auth_dependencies
 from app.config import Settings
 from app.database import make_database
 from app.errors import AppError, register_error_handlers
+from app.logging_privacy import install_access_log_privacy
 from app.providers.base import SentenceProvider
 from app.providers.chain import ChainProvider
 from app.providers.mock import MockProvider
@@ -42,6 +44,7 @@ def make_provider(settings: Settings) -> SentenceProvider:
 
 
 def create_app(settings: Settings | None = None, provider: SentenceProvider | None = None):
+    install_access_log_privacy()
     settings = settings or Settings()
     provider = provider or make_provider(settings)
     engine, sessions = make_database(settings.database_url)
@@ -70,7 +73,7 @@ def create_app(settings: Settings | None = None, provider: SentenceProvider | No
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Content-Type", "X-CSRF-Token", "X-Requested-With"],
     )
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -92,6 +95,7 @@ def create_app(settings: Settings | None = None, provider: SentenceProvider | No
     app.include_router(create_health_router(sessions, provider))
     app.include_router(create_suggestions_router(settings, sessions, provider, authenticated_write))
     app.include_router(create_feedback_router(sessions, authenticated_write))
+    app.include_router(create_history_router(sessions, authenticated_write))
     app.include_router(create_reuse_router(sessions, authenticated_write))
     app.include_router(create_lexicon_router(sessions))
 

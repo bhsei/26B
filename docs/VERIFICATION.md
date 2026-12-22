@@ -1,41 +1,42 @@
-# Verification of the starter
+# W15 backend privacy update - verification
 
-Verified in a Linux environment with Python 3.12 and the dependency set recorded
-in `requirements-tested.txt`.
+Source baseline: `a8d6cddbd7230776f6013f5029e614f7879fcb21` (main, 22 December 2026).
+Verification date: 23 December 2026. This record describes the accompanying
+unmerged working-tree update, not a new successful GitHub CI run or release.
 
-## Passed
+## Checks actually run
 
-- 26 pytest cases: input validation, successful generation, persistence across app
-  instances, feedback updates, cross-request selection rejection, retry exclusion,
-  unsupported/negative mock intent, image upload/size/format, provider failures,
-  CORS, readiness and migration downgrade/upgrade.
-- Ruff code checks.
-- Alembic schema comparison against the applied SQLite migration.
-- JavaScript syntax check using `node --check app/static/app.js`.
-- HTTP/static-page delivery through FastAPI TestClient.
+| Check | Result | Boundary |
+| --- | --- | --- |
+| `python -m ruff check .` | Passed | Python source/import checks |
+| `python -m pytest -q` | 525 passed; 2 dependency deprecation warnings | Python 3.12; SQLite; offline/fake providers |
+| Focused history/logging tests | 20 passed | Ownership, CSRF, rollback, FK references, cutoffs, preview/apply and log redaction |
+| `node --test --test-timeout=10000 tests/frontend/*.test.cjs` | 36 passed | Existing simulated frontend tests; no new client code |
+| `python -m alembic upgrade head` | Passed through 0003 | A new isolated SQLite verification DB |
+| `python -m alembic check` | No new upgrade operations | Models agree with the migrated test schema |
+| Runtime-only installation/import | Passed | Fresh environment with requirements.txt only; app and data CLI import without development packages |
 
-The installed Starlette version emits an httpx TestClient deprecation warning;
-all tests pass. It is a future test-tool migration item, not a runtime failure.
+The query-log test starts a real local Uvicorn server, sends a lexicon request
+containing a synthetic private marker and verifies that the access record keeps
+method/path/status but does not contain the query. No hosted model, real user
+database or credential is used. Retention/erasure tests run only on temporary
+fixtures, including injected storage failures to verify complete rollback.
 
-## Not verified here
+The two warnings concern Starlette TestClient/httpx and an upstream telemetry
+deprecation. They are not failing application assertions.
 
-- A live PostgreSQL server. The URL/driver and portable migration are included;
-  run an integration check before staging.
-- Real AI inference or Cboard integration; these are intentionally not implemented.
-- Windows execution and actual speech audio. Instructions use standard Python 3.12
-  commands; test on your laptop and check its installed English voice.
-- Rendered browser layout and click-through behavior. The attempted Playwright
-  browser download failed in this environment. The page is included for your first
-  local trial; this report does not claim a completed browser test.
+## Not established by these checks
 
-## Manual acceptance check
+- Real-model end-to-end p95, quota behaviour or the AI quality gates.
+- Actual browser speech/audio, visual layout or assistive-device usability.
+- A live PostgreSQL server, staging/production deployment, proxy logs or backups.
+- A consent policy, an approved retention period or full REQ-SEC-007 compliance.
+- External-provider erasure, physical media erasure or erasure of old log copies.
 
-1. Run the documented setup; `/ready` returns ready.
-2. Generate Water suggestions, select one and explicitly confirm speech.
-3. Reject and regenerate: the next three phrases differ from the first set.
-4. Reject again: no templates remain; start a fresh request to reset.
-5. Change an input: previous choices are cleared.
-6. Upload a valid image: `image_supplied=true`, `image_analyzed=false` in mock mode.
-7. Restart backend: existing database records remain.
+`DATA_RETENTION_DAYS` remains 0 by default; no cleanup runs automatically.
+The retention CLI preview is read-only and `--apply` is required for erasure.
+Test evidence does not authorise applying it to an existing personal database.
 
-Use synthetic test inputs; this is a local prototype without account ownership.
+Before W16, record the final merged commit and CI result, the integrated cafe
+acceptance scenario, the agreed real-chain timing protocol/results and updated
+SRS/SAD traceability. The AI report still identifies unresolved gate failures.

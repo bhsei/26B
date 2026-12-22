@@ -37,6 +37,7 @@ that returns an empty suggestion list.
 | Column | Purpose |
 | --- | --- |
 | `id` | Primary key identifying the generation request. |
+| `user_id` | Owner FK to users; NULL only for preserved pre-authentication history (0002). |
 | `created_at` | Time the application creates the request record. |
 | `scene_hint` | Context supplied with the request, such as a café setting. |
 | `intent_text` | The user's intended message in text form. |
@@ -44,6 +45,8 @@ that returns an empty suggestion list.
 | `language` | Requested language. The current API accepts English (`en`). |
 | `image_supplied` | Whether the request included an image. |
 | `provider` | Name of the provider used for generation. |
+| `ai_model` | Actual answering model; nullable for old/mock requests (0003). |
+| `prompt_version` | Provider-supplied prompt fingerprint; nullable for old/mock requests (0003). |
 | `latency_ms` | Measured generation processing time in milliseconds. |
 | `parent_request_id` | Optional foreign key to a previous generation request. |
 
@@ -101,6 +104,8 @@ suggestion.
 
 | Relationship | Meaning |
 | --- | --- |
+| `generation_requests.user_id` references `users.id` | New authenticated requests have one server-assigned owner. |
+| `auth_sessions.user_id` references `users.id` | Revocable server sessions belong to one account. |
 | `suggestions.request_id` references `generation_requests.id` | A request has zero or more suggestion rows; each suggestion belongs to one request. |
 | `feedback.request_id` references `generation_requests.id` | A request has zero or one current feedback row. |
 | `feedback.suggestion_id` references `suggestions.id` | Accepted feedback identifies the selected suggestion. |
@@ -210,3 +215,16 @@ owner. Suggestions and feedback inherit ownership through their request.
 Old rows remain unowned and inaccessible to user routes; they are not deleted or
 automatically assigned. See [AUTH.md](AUTH.md) for fields, migration behavior,
 account administration and session expiry.
+
+## W15 schema and lifecycle update
+
+The current head is 0003_answering_model. It adds nullable ai_model (100 chars)
+and prompt_version (16 chars) to generation_requests; existing/mock rows can be
+NULL. There are still five tables. Readiness follows shipped Alembic heads.
+
+The accompanying history update needs no new migration. It erases dependent
+feedback and suggestions, then selected requests, in one transaction. Parent
+links are cleared only in rows being erased; external references cause a safe
+conflict and rollback. Authenticated erasure excludes NULL-owner history;
+operator retention can include it. DATA_RETENTION_DAYS defaults to 0, with no
+automatic cleanup. See DATA_PRIVACY.md for whole-chain cutoffs and backup limits.

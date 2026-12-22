@@ -119,3 +119,13 @@ The user update adds AUTHENTICATION_REQUIRED, SESSION_EXPIRED and
 INVALID_CREDENTIALS (401), CSRF_FAILED (403) and LOGIN_RATE_LIMITED (429).
 Foreign and unowned request IDs reuse REQUEST_NOT_FOUND (404).
 See [AUTH.md](AUTH.md) for conditions and the API contract.
+
+## History erasure error
+
+| Code | HTTP status | Meaning |
+| --- | --- | --- |
+| HISTORY_DELETE_CONFLICT | 409 | Retained or concurrent references prevent history erasure; the entire operation rolls back. No SQL or foreign record IDs are disclosed. |
+
+Erasure requires the existing authentication/CSRF checks. Operational database
+errors retain STORAGE_UNAVAILABLE (503). A 409 is not automatically retried;
+finish active work and inspect the cause before trying again.

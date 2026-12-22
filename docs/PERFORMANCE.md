@@ -2,6 +2,13 @@
 
 ## Scope and current status
 
+W15 clarification: the real chain is now selectable by AI_PROVIDER=chain and
+0003 stores answering-model/prompt metadata. The default isolated runner still
+injects mock, so its successful run is not real-AI p95 evidence. The 88-call
+procedure in the Test Plan and the reduced essential AI Evaluation Plan need
+an agreed final performance protocol; neither is silently replaced by this tool.
+
+
 The 10-second p95 target remains unchanged. This package adds a browser-based
 measurement tool and T-03 regression tests. It does not connect an AI model,
 change the provider deadline, change the database schema or claim that the
@@ -105,7 +112,7 @@ including the cold call. This is a cap on generation HTTP requests, not a cap on
 vendor attempts: one request may spend several provider calls on fallback.
 Never add those flags just to run the current offline/mock checks.
 
-After the AI owner publishes and integrates the real adapter, T-10 still needs:
+With the adapter integrated, T-10 still needs:
 
 1. A fixed tested commit and an agreed demo network, device and browser.
 2. The representative evaluation protocol (including photos and regeneration),
