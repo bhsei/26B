@@ -1,125 +1,132 @@
-# The Outliers AAC backend starter
+# The Outliers - Context-aware AAC Board
 
-Team B — The Outliers · Software Engineering, Beihang University
+Team B, Software Engineering, Beihang University. Backend update: W15, 23 December 2026.
 
-A runnable foundation for an English context-aware AAC project: FastAPI, persistent
-data, a replaceable sentence provider, and a small browser page for integration testing.
+An English AAC web prototype built with FastAPI/Uvicorn, SQLAlchemy/Alembic,
+plain HTML/CSS/JavaScript and browser speech. The pages are served by FastAPI;
+this implementation is not a Cboard fork or a React application.
 
-## What works
+## Implemented behaviour
 
-- JSON input with scene hint, symbols and intention.
-- Optional JPEG/PNG/WebP upload through a separate multipart endpoint.
-- Fixed water/coffee suggestions, selection, rejection and non-repeating regeneration.
-- Explicit confirmation before browser speech; stop-speech control.
-- SQLAlchemy models and Alembic migration for requests, suggestions and feedback.
-- SQLite for zero-server local setup; PostgreSQL connection option via psycopg.
-- Request validation, image decoding/size limits, provider-error responses, local CORS.
-- Automated API/migration tests and GitHub Actions checks.
+- Account provisioning by CLI, sign-in/sign-out, server-side sessions and CSRF checks.
+- Requests, regeneration, feedback and exact reuse are scoped to the signed-in user.
+- Text/symbol generation and optional cleaned JPEG/PNG/WebP input; raw photos are not stored.
+- Up to three validated suggestions; explicit confirmation before browser speech.
+- Atomic, repeat-safe feedback; database connections released before provider calls.
+- SQLite migrations through `0003`; answering model and prompt version stored per request.
+- Configurable mock or hosted fallback chain; controlled 503/502 provider errors.
+- Readiness based on the shipped Alembic heads; safe storage-unavailable responses.
+- In this W15 update: query-redacted Uvicorn access logs, authenticated history erasure,
+  and an explicit retention CLI with a non-destructive preview.
 
-## What is deliberately unfinished
+Implementation and automated tests do not establish AI quality, measured end-to-end
+p95, browser speech on every device or readiness for real-user deployment.
 
-The only provider is **mock**: no LLM, no scene recognition, no paid API calls.
-It supports one symbol (`water` or `coffee`), optionally matching text `I want water`
-or `I want coffee`. Arbitrary or conflicting intentions return no suggestions.
-There are six templates per item; one generation returns up to three. Two rounds
-exhaust the templates; start a fresh request to reset the demonstration.
+## Local setup
 
-The included page is **not Cboard**. No Cboard source is copied or modified here.
-The team must connect its Cboard fork to these endpoints. Authentication, user
-ownership, persistent photo storage, semantic caching, production deployment and
-mobile packaging are not implemented. Use this as a **local development prototype**,
-not an anonymous public service. IDs are not authentication.
-
-## Quick start
-
-Use Python **3.12** and run commands from this folder (where `alembic.ini` lives).
+Use Python 3.12. On macOS/Linux, from the project directory:
 
 ```bash
-python -m venv .venv
-# Windows PowerShell: use .venv\Scripts\python.exe in place of python below.
-# macOS/Linux: source .venv/bin/activate
+python3.12 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-# Copy .env.example to .env (PowerShell: Copy-Item .env.example .env).
+test -f .env || cp .env.example .env
 python -m alembic upgrade head
+python -m app.manage_users create demo@example.test
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Windows: follow the complete commands in START_HERE_RU.md so packages go inside
-the virtual environment. macOS/Linux: `cp .env.example .env` before migration.
+The account command prompts for a password; no account or password is hard-coded.
+On Windows use `py -3.12 -m venv .venv`, activate `.venv\Scripts\Activate.ps1`
+in PowerShell, and use `Copy-Item .env.example .env`.
 
-- Demo: http://127.0.0.1:8000
-- Swagger: http://127.0.0.1:8000/docs
-- OpenAPI: http://127.0.0.1:8000/openapi.json
-- Health/readiness: `/health`, `/ready`
+- Sign-in: http://127.0.0.1:8000/ ; board after sign-in: `/app`.
+- OpenAPI JSON: `/openapi.json`; Swagger UI: `/docs` (its assets may need internet).
+- `/health` is process/provider identification; `/ready` checks database/schema readiness.
+  Neither endpoint makes a live provider request.
 
-The demo's CSS and JS are local (no CDN). Swagger's default assets need internet;
-if `/docs` is blocked by the network, the demo and OpenAPI JSON still work.
-Speech uses browser/system English voices; voice availability varies by device.
+See [AUTH.md](docs/AUTH.md) for reset/disable commands, session expiry, cookie
+settings, ownership and legacy data. There is no self-service signup, email
+verification or password-recovery email flow.
 
-## Development
+## Selecting AI
+
+`AI_PROVIDER=mock` is the default and the AI off-switch. It makes no model calls
+and labels its fixed water/coffee templates honestly.
+
+To enable the chain on a test environment, set `AI_PROVIDER=chain` and the required
+keys in the untracked `.env`. The current default order in `src/ai/chain.py` is:
+
+1. `gemini:gemini-3.5-flash-lite` (`GEMINI_API_KEY`).
+2. `nvidia:qwen/qwen4-35b-a3b@text` (`NVIDIA_API_KEY`, text only).
+3. `gemini:gemini-3.1-flash-lite` (`GEMINI_API_KEY`).
+
+`AI_PROVIDER_ORDER` overrides that order. Entries without keys are left out with
+an operator message; no usable entries cause startup to fail. The chain does not
+silently fall back to templates. It shares a 20-second deadline across attempts,
+with at most 10 seconds per attempt. Local quota accounting is a single-process
+prototype; do not assume coordination across multiple workers.
+
+The order remains provisional: [AI Evaluation Report](docs/testing/AI_Evaluation_Report.md)
+records failed quality gates and outstanding team checks. Its per-model timings
+are not browser-observed p95. See [PERFORMANCE.md](docs/PERFORMANCE.md).
+
+## Data and privacy
+
+The live schema has five tables: users, auth_sessions, generation_requests,
+suggestions and feedback. Migration `0002` added users/sessions and ownership;
+`0003` added `ai_model` and `prompt_version` to requests; `0004` adds database
+checks, unique suggestion slots and the feedback/request composite foreign key.
+See [database integrity](docs/DATABASE_INTEGRITY.md) before upgrading an existing
+database. Run migrations before
+starting the server; model edits alone do not update a database.
+
+`DELETE /api/history` erases the current user's requests, suggestions and feedback
+in one transaction. Login and CSRF are required. It does not delete the account,
+sessions, other users or unowned legacy history. No frontend control is added by
+this backend update; the endpoint is documented in [API.md](docs/API.md).
+
+`DATA_RETENTION_DAYS=0` disables time-based retention. No cleanup is scheduled or
+executed on startup. After the team agrees D-08 and configures a positive period,
+an operator can preview `python -m app.manage_data prune`; `--apply` is required
+to erase eligible whole chains. See [DATA_PRIVACY.md](docs/DATA_PRIVACY.md) for
+the cutoff rule, maintenance procedure and deletion limits.
+
+Standard Uvicorn access records omit URL queries. Reverse-proxy logs, custom
+logging configuration, backups and external provider copies need separate rules.
+Consent, the approved retention period and vendor data-use policies are still
+team decisions. Continue using synthetic text and drawn photos until those are settled.
+
+## Checks and current evidence
 
 ```bash
-python -m pytest -q
 python -m ruff check .
-python -m alembic check
-```
-
-After a model change, generate and inspect a migration, then apply it:
-
-```bash
-python -m alembic revision --autogenerate -m describe_your_change
+python -m pytest -q
 python -m alembic upgrade head
+python -m alembic check
+node --test --test-timeout=10000 tests/frontend/*.test.cjs
 ```
 
-Alembic checks are used in CI. Changing model classes alone does not update the DB.
-Direct dependencies are pinned; `requirements-tested.txt` additionally records the
-full dependency set used during verification. Keep both current when upgrading.
+Run migrations/schema checks on a test database when validating a change. The
+Node tests simulate browser behaviour; they do not prove actual audio playback.
+SQLite is the exercised default. Migration 0004 and its integrity tests are also
+verified on a live PostgreSQL server; this is not full PostgreSQL deployment or
+whole-application acceptance. [VERIFICATION.md](docs/VERIFICATION.md) records the package
+checks and their limits; the [Test Plan](docs/testing/Test_Plan.md) remains the
+source of launch criteria.
 
-## Team ownership
+## Ownership and documents
 
-| Member | Starting area |
+| Member | Main area |
 | --- | --- |
-| Veronika | API, database, migrations, backend tests; project coordination |
-| Thibaut | Cboard fork, selected-symbol mapping, photo input, suggestions and speech UI |
-| Jiahui | Real SentenceProvider implementation, prompts and evaluation |
-| Abid | Containerization, hosting, configuration, CI/deployment and operations |
+| Veronika | Backend API, database/migrations, authentication, backend tests and technical docs |
+| Thibaut | Client pages, symbols, accessibility and browser speech |
+| Jiahui | AI providers, prompts/evaluation and most weekly presentation preparation |
+| Abid | Deployment, hosting, security configuration, CI and operations |
 
-## Project map
-
-| Path | Purpose |
-| --- | --- |
-| `app/main.py` | Application factory and API routes |
-| `app/schemas.py` | Validated request/response contracts |
-| `app/models.py`, `app/database.py` | Data model and connections |
-| `app/providers/` | AI boundary and mock implementation |
-| `app/images.py` | Photo validation and metadata removal |
-| `app/static/` | Disposable integration demo, not the future Cboard UI |
-| `migrations/` | Versioned schema changes |
-| `tests/` | Behavior tests against a migrated temporary DB |
-| `docs/API.md` | Integration examples and exact endpoints |
-| `docs/TEAM_NEXT_STEPS.md` | First tasks, AI integration and deployment handoff |
-
-## Data behavior
-
-Successful generation attempts persist text, symbols, suggestions, provider name,
-latency, photo-presence flag and retry linkage. Feedback stores one current decision
-per request. No raw photos or image metadata are stored in the database. The upload
-framework may temporarily spool a file while receiving it; it is closed after use.
-Images are decoded, resized to at most 1024×1024 and re-encoded to JPEG before reaching
-the provider. This removes metadata but does **not** blur faces or anonymize pixels.
-
-The database is local and ignored by Git. There is no automatic retention/deletion
-policy yet. Use synthetic inputs while developing. See deployment handoff for
-necessary access control and upload-limit work before any public trial.
-
-## Reference documentation
-
-- [FastAPI forms and files](https://fastapi.tiangolo.com/tutorial/request-forms-and-files/)
-- [SQLAlchemy engine configuration](https://docs.sqlalchemy.org/en/20/tutorial/engine.html)
-- [Alembic tutorial](https://alembic.sqlalchemy.org/en/latest/tutorial.html)
-- [Cboard source](https://github.com/cboard-org/cboard)
-- [GitHub Desktop upload guide](https://docs.github.com/en/desktop/adding-and-cloning-repositories/adding-an-existing-project-to-github-using-github-desktop)
-
-This starter contains no third-party source code or symbol assets. Dependencies retain
-their own licenses. The team has not selected a license for this new repository yet.
-
+Backend contracts: [API](docs/API.md), [errors](docs/ERRORS.md),
+[database](docs/DATABASE.md), [reuse](docs/REUSE.md), [authentication](docs/AUTH.md).
+The [W15 backend addendum](docs/design/SAD_Backend_Update_W15.md) updates the
+historical SAD v1.0 baseline without presenting unmerged changes as already on main.
+ARASAAC asset attribution is recorded in [SOURCES.md](app/static/symbols/SOURCES.md); source availability
+does not imply that the team has selected a licence for every project component.

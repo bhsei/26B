@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     ai_usage_file: str = "ai_data/usage.json"  # shared with the src/ai scripts (same quota)
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     max_image_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
+    # 0 disables operator retention. No cleanup runs automatically on startup.
+    data_retention_days: int = Field(default=0, ge=0, le=36500)
 
     # Local development uses HTTP. Set AUTH_COOKIE_SECURE=true behind HTTPS.
     auth_cookie_secure: bool = False

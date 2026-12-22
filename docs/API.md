@@ -1,10 +1,15 @@
-# API contract v0.1
+# API contract
 
 Base URL for local development: `http://127.0.0.1:8000`.
 OpenAPI schema: `/openapi.json`. Swagger UI: `/docs`.
 All generated sentences are English.
 
-This prototype has no authentication. Run it locally with synthetic inputs.
+Generation, feedback, reuse and history erasure require a signed-in session and
+the session's X-CSRF-Token. Sign-in requires X-Requested-With: OutliersAAC.
+See [AUTH.md](AUTH.md) for login/me/logout and complete header/cookie rules.
+Payload examples below show the body only; protected calls also need those
+credentials. Continue using synthetic inputs until consent/retention policies
+are agreed. GET /health, /ready and /api/lexicon remain public.
 
 ## Generate with text and symbols
 
@@ -268,3 +273,35 @@ interaction. Anonymous calls return 401; foreign request IDs return 404.
 
 The client is currently plain HTML/CSS/JavaScript served at `/` and `/app`.
 Continue rendering generated sentences as text, not HTML.
+
+
+## W15 backend lifecycle update
+
+Current generation/feedback/reuse routes require the session and CSRF headers
+described in AUTH.md. Normal startup supports AI_PROVIDER=mock or chain. The
+response `provider` identifies the adapter; answering-model and prompt-version
+metadata are stored on the request by migration 0003, not added to the existing
+GenerationOutput response. Neither /health nor /ready verifies a hosted model.
+
+### DELETE /api/history
+
+No owner ID, request ID or JSON payload is required. The server always selects
+the authenticated user's complete history. Requires the session cookie, a trusted
+origin where supplied, and `X-CSRF-Token`, as for other protected writes.
+
+HTTP 200 returns:
+
+```json
+{"deleted_requests": 2, "deleted_suggestions": 6, "deleted_feedback": 2}
+```
+
+All three counts are from one committed transaction. A repeated call returns
+zeros. Accounts and sessions remain; foreign and NULL-owner history is preserved.
+403 means the CSRF/origin check failed, 401 means sign-in is required,
+409 HISTORY_DELETE_CONFLICT means a retained/concurrent reference prevented
+erasure, and 503 STORAGE_UNAVAILABLE means a temporary database failure.
+No partial erasure is committed on those failures. DELETE is now included in
+the existing explicit CORS method list; credential origins remain restricted.
+
+Operator retention is not a public HTTP endpoint. See DATA_PRIVACY.md for the
+disabled-by-default setting, whole-chain cutoff, preview and explicit apply.

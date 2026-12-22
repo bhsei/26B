@@ -1,8 +1,9 @@
 # User accounts and authenticated ownership
 
-Implementation package based on main `ce3627b` (23 November 2026).
-This is a proposed implementation of SRS REQ-SEC-005 and SAD v0.3 decision D-06.
-The team must review the decision and deployment configuration before publishing.
+Authentication is merged on source baseline `a8d6cdd` (22 December 2026).
+It implements the account/ownership mechanisms of SRS REQ-SEC-005 and D-06.
+The W15 data-lifecycle update below adds owner-scoped history erasure. Deployment,
+consent and retention-policy approval remain separate team responsibilities.
 
 ## Scope
 
@@ -10,7 +11,8 @@ Accounts are provisioned by the developer CLI. There is one user type. Email
 verification, self-service signup and password-recovery emails are not included.
 The existing login page now checks credentials. The application uses revocable
 server-side sessions, stored in the same database as requests. No AI API is called
-by authentication or its tests; AI_PROVIDER remains mock.
+by authentication or its tests. Mock remains the default; AI_PROVIDER=chain can
+select the integrated hosted-provider chain independently of authentication.
 
 ## Data model and migration
 
@@ -140,16 +142,17 @@ actually makes it visible. Actual voice playback must be checked manually.
 
 ## Verification
 
-Local Python 3.12, SQLite: Ruff passed; 385 pytest cases passed, including the
-existing 354. JavaScript syntax checks passed for app.js and login.js. No AI keys
-or model calls were used. Added tests cover credentials, hashes, cookies, CSRF,
+Current package verification is recorded in [VERIFICATION.md](VERIFICATION.md):
+525 Python tests and 36 Node tests passed with SQLite, Ruff and Alembic checks.
+No live model calls or real credentials were used. Authentication tests cover
+credentials, hashes, cookies, CSRF,
 logout/revocation, expiry, session persistence across app restart, account
 isolation, malformed cookies, password reset, full ancestry checks, foreign keys,
 legacy migration with populated chains and feedback, and migration-aware readiness.
 Existing duplicate-feedback and connection-release regression tests remain green.
 
-PostgreSQL has not been run against a live server for this delivery. Chromium
-UI automation could not start in this workspace; complete the manual flow below.
+PostgreSQL and actual browser/audio acceptance were not run for this W15 update;
+complete and record the manual flow below.
 
 Manual check:
 
@@ -165,14 +168,24 @@ Manual check:
 
 ## SAD / SRS handoff
 
-After team review, record the D-06 decision and add users, auth_sessions and the
-owner relationship to the SAD ERD. Add login/me/logout sequences, session timeout
-values, CSRF and the legacy-data policy. Update REQ-SEC-005 evidence with the tested
-commit rather than marking the entire security section complete. Update INC-16
-and test counts. The implementation does not connect the AI chain or settle D-04
-(the recording of a new reuse interaction).
+Use the W15 backend addendum to reconcile historical Branch labels, the five
+tables, current migration head, timeout settings and CSRF/ownership behaviour.
+Record the final tested commit in REQ-SEC-005 evidence rather than marking the
+entire security section complete. AI chain selection is now integrated, while
+D-04 (recording a new reuse interaction), consent and policy decisions remain
+separate work.
 
 References:
 - https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
 - https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+
+## W15 status update
+
+Authentication is merged on the source baseline, rather than only proposed on
+refactor-backend. AI_PROVIDER can now select mock or chain; authentication still
+does not make model calls. Migration 0003 adds model/prompt metadata after 0002.
+DELETE /api/history reuses the authenticated-write dependency, including CSRF
+and origin checks. It clears only the signed-in user's history and preserves
+the account and sessions. It does not implement account erasure or consent.
+See DATA_PRIVACY.md for the precise scope and the remaining D-08 decisions.
