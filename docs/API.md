@@ -4,8 +4,9 @@ Base URL for local development: `http://127.0.0.1:8000`.
 OpenAPI schema: `/openapi.json`. Swagger UI: `/docs`.
 All generated sentences are English.
 
-Generation, feedback, reuse and history erasure require a signed-in session and
-the session's X-CSRF-Token. Sign-in requires X-Requested-With: OutliersAAC.
+Generation, feedback, reuse, symbol ordering and history erasure require a
+signed-in session and the session's X-CSRF-Token. Sign-in requires
+X-Requested-With: OutliersAAC.
 See [AUTH.md](AUTH.md) for login/me/logout and complete header/cookie rules.
 Payload examples below show the body only; protected calls also need those
 credentials. Continue using synthetic inputs until consent/retention policies
@@ -273,6 +274,37 @@ interaction. Anonymous calls return 401; foreign request IDs return 404.
 
 The client is currently plain HTML/CSS/JavaScript served at `/` and `/app`.
 Continue rendering generated sentences as text, not HTML.
+
+### POST /api/suggestions/symbols
+
+Used by the "Suggest for me" button. The page sends the symbols of the current
+place and the server returns up to four of them. It needs the session cookie and
+X-CSRF-Token, like reuse. It only reads: no provider call and no new record.
+
+```json
+{"symbols": ["water", "coffee", "sugar", "milk", "hot", "cold", "take_away", "eat_in"]}
+```
+
+Send 1 to 40 symbols, each with 1 to 80 characters after trimming. Repeated
+symbols are dropped and unknown fields are rejected. HTTP 200 returns one to four:
+
+```json
+{
+  "symbols": [
+    {"symbol": "coffee", "accepted_before": true},
+    {"symbol": "milk", "accepted_before": true},
+    {"symbol": "take_away", "accepted_before": true},
+    {"symbol": "water", "accepted_before": false}
+  ]
+}
+```
+
+The server reads the signed-in user's 200 newest accepted requests, photo requests
+included. Symbols accepted most often come first; ties go to the most recent one,
+then to the order of the request. One place is kept for a symbol not accepted yet,
+if there is one. With no accepted history the first four symbols are returned.
+Each symbol ID must belong to only one place, because history is not filtered by
+place. Errors: 401, 403, 422 `VALIDATION_ERROR` and 503 `STORAGE_UNAVAILABLE`.
 
 
 ## W15 backend lifecycle update
