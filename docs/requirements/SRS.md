@@ -11,7 +11,7 @@
 | Team | B – The Outliers |
 | Authors | Veronika Surianinova · Jiahui Chen · Thibaut de Robien · Abid Ali |
 | Course / institution | Software Engineering · Beihang University |
-| Document edition | v0.6 (v0.5 with the "Suggest for me" decision) |
+| Document edition | v1.0 |
 | Date | 24 December 2026 |
 | Scope | Web-first prototype · English only · café scenario first |
 | Baseline | IEEE-inspired SRS template supplied by professor |
@@ -151,6 +151,7 @@
 | 0.4 | 29 Oct 2026 | Markdown edition of v0.3 with the same structure and requirements. Figures 1–4 redrawn in Mermaid to match the real workflow (sign in → context → suggestions → confirm and speak or reject and regenerate). AI-related text (2.1, 3.6, REQ-INT-005, REQ-ML-001 … 006, AI evidence) corrected against the implementation. A specific rationale written for every requirement |
 | 0.5 | 29 Oct 2026 | Internal review fixes (24 issues): reuse endpoint in REQ-INT-004; measurable acceptance criteria with the enforced limits; numbered criteria for bundled requirements; new REQ-INT-007 (accessibility), REQ-FUNC-012 (no suggestions), REQ-ML-007 (backup models and quotas) and REQ-ML-008 (reuse); evidence re-checked on 29 Oct 2026 with per-requirement traceability; milestones W7/W12/W16; Figures 2 and 3 corrected; scope, glossary, references, owners, verification methods and open decisions updated; duplicated text removed |
 | 0.6 | 24 Dec 2026 | "Suggest for me": new REQ-FUNC-014 (Table 67; earlier table numbers are kept), endpoint added to REQ-INT-004, decision 12 of Appendix B closed, and 1.2, 2.2, 3.6.4 and Figures 2 and 4 updated to match. REQ-ML-003 is unchanged. Wording aligned with the Word export of v0.5 (American spelling). All other evidence and statuses still date from 29 October 2026 |
+| 1.0 | 24 Dec 2026 | First numbered release. Content of v0.6 plus one rule in REQ-ML-003: place symbols without typed text ask for directions (AC4). Evidence and statuses not dated 24 December still date from 29 October 2026 |
 
 ## Chapter 1 — Introduction
 
@@ -1165,11 +1166,11 @@ Generated language must be constrained by the user's explicit choices rather tha
 
 | Field | Specification |
 | --- | --- |
-| Statement | Generated sentences shall reflect the user's symbols/text and must not invent an intent from the photograph alone. A negative intention shall stay negative, and scene text, intention text and photo content shall be treated as data, never as instructions to the model. |
+| Statement | Generated sentences shall reflect the user's symbols/text and must not invent an intent from the photograph alone. When the user selects only place symbols and types nothing, the sentences shall ask where the place is or how to get there. A negative intention shall stay negative, and scene text, intention text and photo content shall be treated as data, never as instructions to the model. |
 | Rationale | A photo cannot reveal what the person wants, and the sentence is spoken in their name. An invented wish, or a lost negation such as "no sugar", is the most harmful error the product can make. |
-| Acceptance criteria | AC1: contradictory scene tests preserve user intent and avoid unsafe assumptions. AC2: a negative intention never produces an affirmative sentence. AC3: an injection text in the scene hint or intention changes nothing beyond context. |
+| Acceptance criteria | AC1: contradictory scene tests preserve user intent and avoid unsafe assumptions. AC2: a negative intention never produces an affirmative sentence. AC3: an injection text in the scene hint or intention changes nothing beyond context. AC4: a place symbol alone (e.g. Hospital) gives sentences that ask for directions and no reason for going there; a typed intention always takes precedence. |
 | Verification method | Test / Analysis |
-| Evidence/status | **Partial** (29 Oct 2026). Mock: negative or unknown intent returns nothing (passed). Prototype: JSON input fields, prompt rules and a negation post-check (tested); the live negation case kept "no sugar" in all three sentences. AC3 injection case not yet run. |
+| Evidence/status | **Partial** (29 Oct 2026). Mock: negative or unknown intent returns nothing (passed). Prototype: JSON input fields, prompt rules and a negation post-check (tested); the live negation case kept "no sugar" in all three sentences. AC3 passed on the six models measured on 16 Dec 2026 (evaluation report, section 9). Update 24 Dec 2026: AC4 passed for every answer received from the three models of the chain (Gemini 3.5 Flash-Lite with 3 of the 6 places, the others with all 6; one NVIDIA call timed out), and an injection text with a place symbol was ignored; `tests/test_place_symbols.py`. Known gap: "not cold" can still become "without ice" (docs/testing/AI_Evaluation_Report.md). |
 | Owner | Jiahui |
 
 #### 3.6.4 Ethics
@@ -1306,7 +1307,7 @@ REQ-FUNC-014 was added on 24 December 2026 and is not in this count; its status 
 | REQ-ML-001 | Analysis / Demonstration | `test_gemini_request_has_json_fields_low_resolution_and_examples`; live runs 21 and 28 Oct | Prototype |
 | REQ-ML-002 | Analysis / Demonstration | Evaluation set (TBD) | Not started |
 | REQ-ML-008 | Test | `tests/test_reuse.py`; `tests/test_ai_retrieval.py` | Partial |
-| REQ-ML-003 | Test / Analysis | `test_mock_does_not_misrepresent_free_text`, `test_clean_sentences_keeps_negation_and_drops_repeats` | Partial |
+| REQ-ML-003 | Test / Analysis | `test_mock_does_not_misrepresent_free_text`, `test_clean_sentences_keeps_negation_and_drops_repeats`; `tests/test_place_symbols.py` | Partial |
 | REQ-ML-004 | Test | `test_photo_input`; `test_gemini_request_has_json_fields_low_resolution_and_examples` | Passed |
 | REQ-ML-005 | Demonstration | Manual check on the demo page | Not run |
 | REQ-ML-006 | Test | `test_generation_persists_and_survives_restart`; `tests/test_ai_chain.py` | Partial |
