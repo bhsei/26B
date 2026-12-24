@@ -1,12 +1,18 @@
 # Interest Discovery Proposal
 
 Context-aware AAC Board · Team B - The Outliers  
-Owner: Jiahui Chen · Draft 0.1 · 2026-10-28 · Status: proposal for team decision
+Owner: Jiahui Chen · Draft 0.1 · 2026-10-28 · Status: partly adopted on 2026-12-24
 
 This document proposes letting the sentence provider suggest things the user did not
 ask for, so the app can help discover what the user likes in a given context. It
 conflicts with the current SRS guardrails, so it needs a team decision before any
-code. Nothing here is implemented.
+code.
+
+**Decision, 24 December 2026** (Jiahui, Thibaut, Veronika): only a small part is
+adopted. The user can press "Suggest for me" and gets up to four symbols of the typed
+place, with symbols they accepted before first (REQ-FUNC-014, SAD D-09). Options read
+from a photo, alternatives (3.2) and a stored profile (3.3) are not implemented. The
+text below is the original proposal of October.
 
 ## 1. The idea
 
