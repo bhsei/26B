@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/feedback.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/suggest.js" defer></script>
 </head>
 <body>
 <main>
@@ -34,6 +35,14 @@
           <button id="lexicon-btn" type="button" class="lexicon-trigger-btn" title="Symbol table">📖 Symbol Table</button>
         </div>
         
+        <button id="suggest-for-me" type="button" class="secondary suggest-trigger" aria-expanded="false" aria-controls="suggest-panel">Suggest for me</button>
+        <p id="suggest-message" class="suggest-message" role="status"></p>
+        <div id="suggest-panel" class="suggest-panel" role="group" aria-labelledby="suggest-title" hidden>
+          <p id="suggest-title" class="suggest-title">Ideas for this place</p>
+          <div id="suggest-options" class="suggest-options"></div>
+          <button id="suggest-none" type="button" class="secondary">None of these</button>
+        </div>
+
         <fieldset>
           <legend>Select Cboard tiles</legend>
           <div class="cboard-grid" id="tiles-container"></div>

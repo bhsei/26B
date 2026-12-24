@@ -485,3 +485,40 @@
 .feedback-status { margin-top: 16px; }
 #save-status { line-height: 1.5; font-size: .95rem; }
 #save-status:empty { display: none; }
+
+/* "Suggest for me": symbol ideas for the current place. */
+.suggest-trigger { margin-top: 0; }
+.suggest-message { margin: 8px 0 0; line-height: 1.5; font-size: .95rem; }
+.suggest-panel {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #9bafa6;
+  border-radius: 12px;
+}
+.suggest-title { margin: 0 0 10px; font-weight: 600; }
+.suggest-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.suggest-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px;
+  border: 2px solid #9bafa6;
+  background: #fff;
+  color: #172a2a;
+}
+.suggest-option:hover:not(:disabled) { border-color: #245e4f; background: #e8f5e9; }
+.suggest-option img { width: 64px; height: 64px; object-fit: contain; }
+.suggest-label { font-size: 1rem; font-weight: 700; color: inherit; }
+.suggest-badge {
+  margin-top: auto;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #e8f5e9;
+  color: #245e4f;
+}
