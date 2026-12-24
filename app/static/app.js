@@ -371,11 +371,11 @@ function updateTiles() {
     }
   });
 
-  uniqueTiles.forEach((t, index) => {
+  uniqueTiles.forEach(t => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    const isActive = (index === 0 && t.symbol !== 'help') ? 'active' : '';
-    btn.className = `tile-btn ${isActive}`;
+    // Nothing is preselected: a symbol is only sent when the user chose it.
+    btn.className = 'tile-btn';
     btn.dataset.symbol = t.symbol;
 
     const iconHtml = t.png 

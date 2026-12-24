@@ -154,7 +154,7 @@ test('one press sends one protected request and neither generates nor speaks', a
     ['water', 'coffee', 'sugar', 'milk', 'hot', 'cold', 'take_away', 'eat_in']});
   assert.ok(page.timers.slice(earlier).some(timer => timer.ms === 5000));
   assert.deepEqual(page.spoken, []);
-  assert.deepEqual(page.active(), ['water']);
+  assert.deepEqual(page.active(), []);
   assert.equal(page.get('suggest-panel').hidden, false);
   assert.equal(page.get('suggest-for-me').attributes['aria-expanded'], 'true');
   assert.equal(page.text('suggest-message'), 'Pick one, or choose None of these. Nothing is spoken.');
@@ -177,9 +177,19 @@ test('labels are shown as text, and ideas without a tile are ignored', async () 
   assert.equal(option.classList.contains('tile-btn'), false);
 });
 
-test('picking Coffee while Water is preselected leaves only Coffee selected', async () => {
+test('a place starts with no symbol selected and nothing is sent without a choice', async () => {
+  const page = await open(async () => ideas(['water']));
+  assert.deepEqual(page.active(), []);
+  page.get('context-form').dispatch('submit');
+  await flush();
+  assert.equal(page.calls.length, 0);
+  assert.equal(page.text('status'), 'Select a symbol or enter your intention.');
+});
+
+test('picking Coffee while Water is selected leaves only Coffee selected', async () => {
   const page = await open(async url => url.endsWith('/symbols') ? ideas(['coffee'])
     : response(201, {request_id: 'r1', suggestions: [], notice: 'Done.'}));
+  page.tile('water').click();
   assert.deepEqual(page.active(), ['water']);
   await page.click('suggest-for-me');
   page.options()[0].click();
@@ -197,6 +207,7 @@ test('picking Coffee while Water is preselected leaves only Coffee selected', as
 
 test('picking the tile that is already selected keeps it selected', async () => {
   const page = await open(async () => ideas(['water']));
+  page.tile('water').click();
   page.tile('milk').click();
   await page.click('suggest-for-me');
   page.options()[0].click();
@@ -208,7 +219,7 @@ test('None of these hides the ideas and keeps the selection', async () => {
   page.tile('milk').click();
   await page.click('suggest-for-me');
   await page.click('suggest-none');
-  assert.deepEqual(page.active(), ['water', 'milk']);
+  assert.deepEqual(page.active(), ['milk']);
   assert.equal(page.get('suggest-panel').hidden, true);
   assert.equal(page.get('suggest-for-me').attributes['aria-expanded'], 'false');
   assert.equal(page.focused, page.get('suggest-for-me'));
@@ -265,7 +276,8 @@ test('editing the place hides the ideas', async () => {
   await page.type('post office');
   assert.equal(page.get('suggest-panel').hidden, true);
   assert.equal(page.text('suggest-message'), '');
-  assert.deepEqual(page.active(), ['parcel']);
+  assert.ok(page.tile('parcel'));
+  assert.deepEqual(page.active(), []);
 });
 
 test('a late answer for a previous place is ignored', async () => {
@@ -278,7 +290,8 @@ test('a late answer for a previous place is ignored', async () => {
   assert.equal(page.get('suggest-panel').hidden, true);
   assert.equal(page.options().length, 0);
   assert.equal(page.text('suggest-message'), '');
-  assert.deepEqual(page.active(), ['order']);
+  assert.ok(page.tile('order'));
+  assert.deepEqual(page.active(), []);
   assert.deepEqual(page.disabled(), []);
 });
 

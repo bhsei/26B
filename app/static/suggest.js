@@ -18,8 +18,8 @@ function placeTiles() {
 }
 
 function pickIdea(symbol, label) {
-  // The first tile of a place is preselected, so the other tiles must be switched off
-  // or it would be sent together with the picked one.
+  // Tiles the user switched on before must go off, or they would be sent together
+  // with the picked one.
   for (const tile of placeTiles()) {
     const wanted = tile.dataset.symbol === symbol;
     if (tile.classList.contains('active') !== wanted) tile.click();
