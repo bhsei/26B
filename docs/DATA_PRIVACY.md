@@ -37,6 +37,16 @@ partial deletion. A concurrent FK conflict also rolls back. Operational database
 failures use the existing `503 STORAGE_UNAVAILABLE` response. Neither includes
 SQL, submitted text or foreign IDs. SQLite FK enforcement remains enabled.
 
+## Accepted history also orders symbols
+
+`POST /api/suggestions/symbols` uses the signed-in user's accepted requests for one
+more purpose: to decide which symbols of a place are shown first. It counts the
+symbols in those requests, photo requests included, each time the button is used.
+Nothing new is stored and no data is sent to a provider. Other owners' data and
+NULL-owner legacy records are not read. Erasing history resets the order.
+
+Consent for this use and the retention period are still open (D-08, REQ-SEC-007).
+
 ## Retention is disabled until configured
 
 `DATA_RETENTION_DAYS=0` is the default. The application installs no timer or
