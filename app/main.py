@@ -14,6 +14,7 @@ from app.api.history import create_history_router
 from app.api.lexicon import create_lexicon_router
 from app.api.reuse import create_reuse_router
 from app.api.suggestions import create_suggestions_router
+from app.api.symbol_suggestions import create_symbol_suggestions_router
 from app.auth import make_auth_dependencies
 from app.config import Settings
 from app.database import make_database
@@ -97,6 +98,7 @@ def create_app(settings: Settings | None = None, provider: SentenceProvider | No
     app.include_router(create_feedback_router(sessions, authenticated_write))
     app.include_router(create_history_router(sessions, authenticated_write))
     app.include_router(create_reuse_router(sessions, authenticated_write))
+    app.include_router(create_symbol_suggestions_router(sessions, authenticated_write))
     app.include_router(create_lexicon_router(sessions))
 
     return app
