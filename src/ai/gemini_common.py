@@ -39,6 +39,13 @@ EXAMPLES_RULE = (
     " 'examples' are sentences this person accepted before in similar situations. "
     "You may follow their style and wording, but never take a wish from them."
 )
+# Added only when the user chose nothing but places: a bare "hospital" expresses no wish
+# for the rules above, so the models returned an empty list (2026-12-24).
+PLACE_RULE = (
+    " The symbols are places the person wants to find. Every sentence must ask the "
+    "listener where the place is or how to get there, and name the place. Never say why "
+    "the person wants to go there."
+)
 # For models without a response schema (Ollama falls back to it, OpenAI-style APIs).
 JSON_RULE = ' Answer only with JSON of the form {"sentences": ["..."]}.'
 
