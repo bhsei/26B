@@ -19,7 +19,7 @@
 | Authors | Veronika Surianinova · Jiahui Chen · Thibaut de Robien · Abid Ali |
 | Roles | Backend owner (backend, data): Veronika Surianinova · Client owner (web client): Thibaut de Robien · AI owner (AI provider): Jiahui Chen · Deployment owner (deployment, security): Abid Ali |
 | Document number | 26B-SAD |
-| Release / revision | **v1.0** |
+| Release / revision | **v1.0**, updated 24 December 2026 for D-09 (Table 2) |
 | Release date | 26 November 2026 (week 11) |
 | Purpose of the release | Baseline for the cross-team peer review of week 12 |
 | Template | SEI "Views and Beyond" SAD template [R4] ([SAD_template.pdf](SAD_template.pdf), [SAD_template.docx](SAD_template.docx)) |
@@ -38,6 +38,7 @@
 | 0.3 | 18 Nov 2026 | Merge of v0.1 and v0.2, diagrams corrected against the code on `main` |
 | 0.4 | 25 Nov 2026 | Views updated to `ce3627b`; AI provider view (3.6) added; authentication of `refactor-backend` added |
 | 1.0 | 26 Nov 2026 | One status vocabulary (1.3); known limitations register (4.4); decision log (Appendix A); full requirement-to-element table (4.2); cross-cutting concepts (4.3); process history removed |
+| 1.0, update | 24 Dec 2026 | D-09 decided and built (REQ-FUNC-014); INC-10 fixed; use case, module and requirement rows added. The diagrams still show the baseline of 26 November |
 
 Earlier versions are kept in the repository and its git history [R2] for reference only. Nothing in them is normative.
 
@@ -504,6 +505,7 @@ What the AAC user can do, in which order, and when the application speaks. The v
 | Provide context | Use case | Place text (rebuilds the tiles), symbol tiles, intention text. Combines the SRS use cases "Select symbol tiles" and "Enter intention text" | Built | REQ-INT-001, REQ-INT-006, REQ-FUNC-001, REQ-FUNC-008 |
 | Attach optional photo | Use case | Camera, gallery or drag and drop; preview and remove. The server re-encodes the photo and does not store it | Built | REQ-INT-003, REQ-FUNC-002, REQ-SEC-001 |
 | View symbol table | Use case | Window with the tiles that `lexicon.py` matches to the typed place, each with picture and description (`GET /api/lexicon?query=`); café tiles when nothing matches. Keyword list separate from the client's (INC-28) | Built | None (INC-40) |
+| Ask for symbol ideas | Use case | "Suggest for me" shows up to four symbols of the typed place, accepted ones first; picking one selects only that symbol. Nothing is generated or spoken (D-09) | Built (24 Dec 2026) | REQ-FUNC-014 |
 | Request sentence suggestions | Use case | Up to three English sentences from MockProvider (fixed test sentences) | Built | REQ-FUNC-003, REQ-FUNC-012, REQ-INT-002 |
 | Reject and regenerate | Use case | Rejection saved; new request with `parent_request_id`; earlier sentences of the regeneration chain excluded. The client call fails on `main` (INC-29) | Built | REQ-FUNC-006, REQ-ML-005 |
 | Confirm and speak | Use case | Speaks the selected sentence, then saves the acceptance in the background (speak-first) | Built | REQ-FUNC-005, REQ-FUNC-007, REQ-ML-005 |
@@ -1202,6 +1204,7 @@ flowchart TB
 | `api/suggestions.py`, `services/suggestions.py` | Generation endpoints and multipart parsing; regeneration chain check, provider call, output check, storage | `POST /api/suggestions`, `POST /api/suggestions/image`; `generate()` | `images.py`, `models.py`, `providers/base.py` | Backend owner | Built |
 | `api/feedback.py`, `services/feedback.py` | One current decision per request, atomic upsert | `PUT /api/requests/{request_id}/feedback`; `save_feedback()` | `models.py` | Backend owner | Built |
 | `api/reuse.py`, `services/reuse.py` | Read-only search for accepted sentences with equal inputs, at most 3; not called by the client (D-04) | `POST /api/suggestions/reuse`; `find_reusable_suggestions()` | `models.py` | Backend owner | Built |
+| `api/symbol_suggestions.py`, `services/symbol_suggestions.py`, `symbol_suggestion_schemas.py` | Read-only ordering of the symbols of a place by the user's 200 newest accepted requests, at most 4; called by `static/suggest.js` (D-09) | `POST /api/suggestions/symbols`; `rank_symbols()` | `models.py` | AI owner | Built (24 Dec 2026) |
 | `api/lexicon.py` | Constant tile list per place keyword; no SRS requirement (4.2) | `GET /api/lexicon?query=` | — | Client owner | Built |
 | `providers/base.py`, `providers/mock.py` | Provider port and the fixed test sentences of `MockProvider` | `SentenceProvider`, `GeneratedSentences`, `ProviderUnavailable`, `MockProvider` | — | Backend owner | Built |
 | `providers/chain.py` | Adapter from the port to the model chain; photo reduced to 384 px | `ChainProvider.from_order(...)` | `src/ai/` | AI owner | Prototype |
@@ -1985,6 +1988,7 @@ The web client of the runtime view realises the AAC user's use cases. The router
 | `api/suggestions.py`, `services/suggestions.py`, `images.py` | Suggestions router, service, image cleaning | Application host | `generation_requests`, `suggestions` (write) | Built |
 | `api/feedback.py`, `services/feedback.py` | Feedback router, service | Application host | `feedback` (upsert) | Built |
 | `api/reuse.py`, `services/reuse.py` | Reuse router, service | Application host | all three (read only) | Built |
+| `api/symbol_suggestions.py`, `services/symbol_suggestions.py` | Symbol suggestion router and service | Application host | `feedback`, `generation_requests` (read) | Built (24 Dec 2026) |
 | `api/lexicon.py` | Lexicon router | Application host | — | Built |
 | `api/health.py` | Health router | Application host | `alembic_version` (read) | Built |
 | `providers/base.py`, `providers/mock.py` | SentenceProvider port, MockProvider | Application host | — | Built |
@@ -2037,6 +2041,7 @@ Table 32 maps each of the 49 requirements of SRS v0.5 to the architectural eleme
 | REQ-FUNC-010 Integrated web flow | Pages served by the backend call the real API | 3.1, 3.2; Figures 3, 4 | Built (with MockProvider) | INC-17, INC-29 |
 | REQ-FUNC-011 Additional contexts | Places in `contextRules` and `lexicon.py` | 2.3, 3.1 | Built (café, restaurant, outside, post office, shopping) | INC-28 |
 | REQ-FUNC-012 Handle no suggestions | 201 response with an empty list and a notice; client message and editable input | 3.2; Figure 13 | Built | INC-05 |
+| REQ-FUNC-014 Suggest symbols on request (SRS v0.6) | `suggest.js`, `POST /api/suggestions/symbols`, symbol suggestion service | 3.1, 3.3; no diagram | Built (24 Dec 2026) | INC-28 |
 | REQ-PERF-001 Generation latency | `generation_requests.latency_ms` | 3.4; QAS-05 | Built (recording); 10 s p95 not yet measured | INC-06 |
 | REQ-SEC-001 Photo minimisation | `prepare_image`: re-encoded, at most 1024 × 1024 px, no metadata; never stored | 3.2, 3.6; Figure 10 | Built | — |
 | REQ-SEC-002 Safe error responses | `AppError` handlers with fixed `detail` texts | 3.2; Figures 9, 13; Appendix B | Built | — |
@@ -2101,7 +2106,7 @@ Table 33 lists every known gap between the architecture, the code and the other 
 | INC-07 | No agreed symbol vocabulary: the client sends identifiers such as `take_away`, `eat_in` and `main courses`, the evaluation set uses `take away` and `eat in` | The evaluation does not test the labels the client sends; reuse matches only identical spellings | Open (D-10) | Client owner, AI owner | W13 |
 | INC-08 | Speak-first save: the order is built, but automatic retries and a save timeout are missing | A failed save is lost unless the user retries (INC-30) | Open | Client owner | W13 |
 | INC-09 | Drag and drop and Remove photo do not clear the current suggestions (REQ-FUNC-008) | The user can confirm a sentence made for the previous photo | Open | Client owner | W13 |
-| INC-10 | The first tile shown for a recognised place is preselected (`updateTiles`, index 0) | A symbol can be sent that the user did not choose | Open | Client owner | W13 |
+| INC-10 | The first tile shown for a recognised place was preselected (`updateTiles`, index 0) | A symbol could be sent that the user did not choose | Fixed 24 Dec 2026: no tile is preselected | Client owner | W15 |
 | INC-11 | The usage-file lock works per process | Two processes can pass the daily cap together | Open | AI owner | W14 |
 | INC-12 | The 30 tile images in `app/static/symbols/` have no recorded source or licence (REQ-COMP-001) | Licence risk in a public repository (RK-09) | Open | Client owner | W13 |
 | INC-13 | The client ignores `error_code` and shows only `detail` | Errors cannot be handled by type (for example `CSRF_FAILED` on the branch) | Open | Client owner | W14 |
@@ -2129,7 +2134,7 @@ Table 33 lists every known gap between the architecture, the code and the other 
 | INC-37 | Permanent errors (HTTP 400, 401, 403, 404) are treated as transient: counted, paused for 5 min after three failures and tried again; a daily limit of an OpenAI-style vendor gets a 60 s cooldown that repeats all day | Requests are wasted on entries that cannot answer | Open | AI owner | W13 |
 | INC-38 | The backend lists excluded sentences newest first and the adapter sends `avoid[-12:]` | After more than 12 earlier sentences the model gets the oldest ones, not the latest | Open | AI owner | W13 |
 | INC-39 | A `pipe:` entry (describe the photo, then write) makes two model calls; REQ-ML-001 requires one call per request | Deviation from the SRS; two calls use two quota units | Open (SRS change or design change) | AI owner | W13 |
-| INC-40 | `GET /api/lexicon` and the "View symbol table" use case are built but not in the SRS; REQ-INT-004 lists seven endpoints | Element without a requirement (REQ-CM-001) | Open (SRS change) | Backend owner | W13 |
+| INC-40 | `GET /api/lexicon` and the "View symbol table" use case are built but not in the SRS; REQ-INT-004 lists eight endpoints in SRS v0.6, without this one | Element without a requirement (REQ-CM-001) | Open (SRS change) | Backend owner | W13 |
 | INC-41 | The data terms of the OpenAI-style vendors in the registry have not been reviewed; the SRS data-sharing rules are met only for Gemini | Personal data could reach a vendor that trains on it (RK-03) | Open (D-15) | AI owner | W13 |
 | INC-42 | The client sends the typed place text in the query string (`/api/lexicon?query=`), so it appears in the Uvicorn access log | User input is kept in a log outside the database (REQ-OBS-001) | Open | Backend owner | W13 |
 | INC-43 | Requests, suggestions and feedback are kept without a time limit; there is no deletion function | REQ-SEC-007 cannot be met before real users are involved | Planned (D-08) | Backend owner | W14 |
@@ -2358,7 +2363,7 @@ Each decision is a short ADR. **Accepted**: the decision holds and the code (Bui
 | D-06 | Accounts and ownership: minimal accounts (`users`), server sessions (`auth_sessions`), CSRF check on writes, `user_id` on each request | Accepted (Branch) | REQ-SEC-005; requests must not be readable by other users | Five auth error codes (Appendix B) and five `AUTH_*` settings (Appendix C) arrive with the merge (4.5); on `main` the login page has no function | Deployment owner, backend owner | — |
 | D-07 | Demo network | Open | Question: is the demo run on a network outside mainland China, or is a vendor reachable in China added? All four entries of the provisional order use the Gemini API (one key, one network path); the vendors reachable in China (Z.ai, BigModel, SiliconFlow) have not been called | A network block of the Gemini API removes the whole fallback | AI owner, deployment owner | W13 |
 | D-08 | Consent and retention | Open | Question: which policy text, retention period and deletion endpoint (REQ-SEC-007)? Today requests, suggestions and feedback are kept without limit; photos are never stored | No deletion of stored data (4.4) | Backend owner | W13 |
-| D-09 | Interest discovery | Open | Question: adopt the interest discovery proposal and change REQ-ML-003, or not? Nothing is built | None until decided | AI owner | W13 |
+| D-09 | Interest discovery: symbol ideas on request ("Suggest for me"), ordered by the user's own accepted requests | Accepted (Built) | Agreed by Jiahui, Thibaut and Veronika on 24 Dec 2026. The user asks, sees symbols and not sentences, and picks one, so REQ-ML-003 does not change. Ranking reads existing rows: no AI call, no new table, and erased history no longer counts | New REQ-FUNC-014 (SRS v0.6). Each symbol identifier must belong to one place only, because history is not filtered by place; a test checks this. Options read from a photo and alternatives to a given wish are not adopted. Real users still need D-08 | AI owner | — |
 | D-10 | Symbol vocabulary: one versioned list for client, evaluation and SRS | Open | Question: which list is the reference? The keyword lists of the client (`contextRules`) and `lexicon.py` differ (INC-28) | Evaluation tiles may not match the client (INC-07) | Client owner, AI owner | W13 |
 | D-11 | Accessibility target | Open | Question: full WCAG 2.1 level AA [R13] or a listed subset for Increment 1 (accepted reply, R19, Issue #2 finding 12)? REQ-INT-007 is not started | No accessibility claim can be verified | Client owner | W13 |
 | D-12 | Request, rate and spend budgets | Open | Question: which limits per user and per day (REQ-SEC-006)? Today the scripts cap each hosted quota name at 16 calls a day; local entries have no cap; the branch limits sign-in attempts (default 10 per 60 s per client address); no proxy exists | One user can use the whole daily quota | Deployment owner, AI owner | W13 |
