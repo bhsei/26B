@@ -11,8 +11,8 @@
 | Team | B – The Outliers |
 | Authors | Veronika Surianinova · Jiahui Chen · Thibaut de Robien · Abid Ali |
 | Course / institution | Software Engineering · Beihang University |
-| Document edition | v0.5 (Markdown edition of review draft v0.3, with internal review fixes) |
-| Date | 29 October 2026 |
+| Document edition | v0.6 (v0.5 with the "Suggest for me" decision) |
+| Date | 24 December 2026 |
 | Scope | Web-first prototype · English only · café scenario first |
 | Baseline | IEEE-inspired SRS template supplied by professor |
 
@@ -127,6 +127,7 @@
 - Table 64. Appendix D — Architecture and records
 - Table 65. E.2 Group contributions and evidence
 - Table 66. E.3 Implemented backend behavior (API v0.1)
+- Table 67. Specification and acceptance criteria — REQ-FUNC-014
 
 *Table 2. Document sections*
 
@@ -134,7 +135,7 @@
 | --- | --- |
 | 1 | Introduction and terminology |
 | 2 | Product overview, actors, scope, constraints and increments |
-| 3 | External interfaces; 49 requirement identifiers across interfaces, functional, quality, compliance, design and AI/ML |
+| 3 | External interfaces; 50 requirement identifiers across interfaces, functional, quality, compliance, design and AI/ML |
 | 4 | Verification approach, traceability and current progress |
 | 5 | Appendixes: end-to-end scenario, diagrams, frontend screenshots and outstanding decisions |
 
@@ -149,6 +150,7 @@
 | 0.3 review draft | 27 Oct 2026 | Presentation-ready layout; screenshots and current update incorporated; verification pending team review |
 | 0.4 | 29 Oct 2026 | Markdown edition of v0.3 with the same structure and requirements. Figures 1–4 redrawn in Mermaid to match the real workflow (sign in → context → suggestions → confirm and speak or reject and regenerate). AI-related text (2.1, 3.6, REQ-INT-005, REQ-ML-001 … 006, AI evidence) corrected against the implementation. A specific rationale written for every requirement |
 | 0.5 | 29 Oct 2026 | Internal review fixes (24 issues): reuse endpoint in REQ-INT-004; measurable acceptance criteria with the enforced limits; numbered criteria for bundled requirements; new REQ-INT-007 (accessibility), REQ-FUNC-012 (no suggestions), REQ-ML-007 (backup models and quotas) and REQ-ML-008 (reuse); evidence re-checked on 29 Oct 2026 with per-requirement traceability; milestones W7/W12/W16; Figures 2 and 3 corrected; scope, glossary, references, owners, verification methods and open decisions updated; duplicated text removed |
+| 0.6 | 24 Dec 2026 | "Suggest for me": new REQ-FUNC-014 (Table 67; earlier table numbers are kept), endpoint added to REQ-INT-004, decision 12 of Appendix B closed, and 1.2, 2.2, 3.6.4 and Figures 2 and 4 updated to match. REQ-ML-003 is unchanged. Wording aligned with the Word export of v0.5 (American spelling). All other evidence and statuses still date from 29 October 2026 |
 
 ## Chapter 1 — Introduction
 
@@ -172,6 +174,7 @@ The initial release demonstrates an English-language café request: users select
 | Selection, acceptance, rejection, regeneration | Public user study without privacy and consent readiness |
 | Initial café scenario; evaluation and feedback | Mobile packaging unless prioritized |
 | Reuse of sentences the user accepted before (exact match in the backend; similarity in the AI prototype) | Embedding-based semantic search |
+| Symbol ideas for the current place when the user asks for them, symbols accepted before first | Ideas taken from a photo; alternatives to a wish the user already gave |
 
 ### 1.3 Definitions, Acronyms, and Abbreviations
 
@@ -219,7 +222,7 @@ GitHub IEEE-style SRS template determines this document's main organization. Int
 | R6 | Companion team files: [docs/API.md](../API.md), [docs/ERRORS.md](../ERRORS.md), [docs/DATABASE.md](../DATABASE.md), [docs/REUSE.md](../REUSE.md), [docs/TEAM_NEXT_STEPS.md](../TEAM_NEXT_STEPS.md); [docs/VERIFICATION.md](../VERIFICATION.md) is historical (v0.1 starter) |
 | R7 | AI model plan: [docs/design/AI_Model_Plan.md](../design/AI_Model_Plan.md) (model choice, hardware limits, failure handling) |
 | R8 | AI prototype and measured free-tier limits: [src/ai/README.md](../../src/ai/README.md) |
-| R9 | Interest discovery proposal (for team decision): [docs/design/Interest_Discovery_Proposal.md](../design/Interest_Discovery_Proposal.md) |
+| R9 | Interest discovery proposal (partly adopted in v0.6, REQ-FUNC-014): [docs/design/Interest_Discovery_Proposal.md](../design/Interest_Discovery_Proposal.md) |
 | R10 | WCAG 2.1: https://www.w3.org/TR/WCAG21/ |
 
 Academic research added to the bibliography in Appendix F includes Pereira et al. (2024) on Transformers for predictive AAC, Valencia et al. (2023) on AAC users' preferences and agency when using AI suggestions, and Pak et al. (2023) on speech-generating AAC interventions. The SRS draws on these for requirements justification; they are not validation results for the current prototype.
@@ -256,7 +259,7 @@ The updated solution is a standalone React frontend communicating with a FastAPI
 
 ### 2.2 Product Functions
 
-The main user journey begins after sign-in with a scene such as a café, a chosen symbol such as Water and optional typed intentions or a photo. The user requests up to three complete English suggestions, then chooses one and explicitly confirms speech, or rejects them and gets new ones; audio can be stopped and the user can go back to change the context. The system checks submitted data, shows clear status and error messages, and records requests, suggestions and feedback while minimizing retained image data. Sentences accepted before can be reused for a matching request. Request identity, feedback storage and readiness checks support integration and evaluation. Login, live model inference and broader situation coverage require independent implementation and testing; authentication is depicted in updated screenshots, but secure account ownership must be verified separately.
+The main user journey begins after sign-in with a scene such as a café, a chosen symbol such as Water and optional typed intentions or a photo. The user requests up to three complete English suggestions, then chooses one and explicitly confirms speech, or rejects them and gets new ones; audio can be stopped and the user can go back to change the context. The system checks submitted data, shows clear status and error messages, and records requests, suggestions and feedback while minimizing retained image data. Sentences accepted before can be reused for a matching request. A user who does not know what to select can ask for up to four symbols of the current place. Request identity, feedback storage and readiness checks support integration and evaluation. Login, live model inference and broader situation coverage require independent implementation and testing; authentication is depicted in updated screenshots, but secure account ownership must be verified separately.
 
 ### 2.3 Product Constraints
 
@@ -314,12 +317,14 @@ flowchart TB
             UC2([Select symbol tiles])
             UC3([Enter intention text])
             UC4([Attach scene photo])
+            UC11([Ask for symbol ideas])
         end
         UC5([3. Request sentence suggestions])
         UC6([4a. Confirm and speak])
         UC7([4b. Reject and regenerate])
         UC8([Stop speaking])
         UC1 --> CTX
+        UC11 -. "user picks one" .-> UC2
         CTX --> UC5
         UC5 -- "a sentence fits" --> UC6
         UC5 -- "none fits" --> UC7
@@ -341,7 +346,7 @@ flowchart TB
     DEV --- UC10
 ```
 
-*Figure 2. System use case diagram. The AAC user signs in, gives context with symbols, text or a photo, requests suggestions, and then confirms and speaks one sentence or rejects them and regenerates.*
+*Figure 2. System use case diagram. The AAC user signs in, gives context with symbols (with ideas on request), text or a photo, requests suggestions, and then confirms and speaks one sentence or rejects them and regenerates.*
 
 *Table 9. 2.6 Apportioning of Requirements*
 
@@ -355,7 +360,7 @@ flowchart TB
 
 ## Chapter 3 — Software Requirements
 
-Each requirement below defines an outcome that should be observable, inspectable or measurable. Existing requirement IDs and verification references are retained so the revised prose does not invalidate the team's traceability: the 45 IDs of v0.3 are kept, and v0.5 adds REQ-INT-007, REQ-FUNC-012, REQ-ML-007 and REQ-ML-008 (49 in total). Suggested performance or service targets that have not been approved are marked provisional or recorded as open decisions, not represented as tested results. Acceptance criteria with several parts are numbered (AC1, AC2, …) so that each part passes or fails on its own. Each Evidence/status field starts with one status — Passed, Partial, Prototype, Not run or Not started — and gives the state on 29 October 2026, checked against `main` (CI passing, 108 automated tests) unless stated otherwise. All quantitative TBD values require group approval before final acceptance.
+Each requirement below defines an outcome that should be observable, inspectable or measurable. Existing requirement IDs and verification references are retained so the revised prose does not invalidate the team's traceability: the 45 IDs of v0.3 are kept, v0.5 adds REQ-INT-007, REQ-FUNC-012, REQ-ML-007 and REQ-ML-008, and v0.6 adds REQ-FUNC-014 (50 in total). REQ-FUNC-013 is not used: it is reserved for the speak-first order proposed in the review of v0.5. Suggested performance or service targets that have not been approved are marked provisional or recorded as open decisions, not represented as tested results. Acceptance criteria with several parts are numbered (AC1, AC2, …) so that each part passes or fails on its own. Each Evidence/status field starts with one status — Passed, Partial, Prototype, Not run or Not started — and gives the state on 29 October 2026, checked against `main` (CI passing, 108 automated tests) unless stated otherwise. All quantitative TBD values require group approval before final acceptance.
 
 ### 3.1 External Interfaces
 
@@ -431,11 +436,11 @@ The React client sends structured requests to the FastAPI service, which is resp
 
 | Field | Specification |
 | --- | --- |
-| Statement | The server shall expose POST /api/suggestions, POST /api/suggestions/image, PUT /api/requests/{request_id}/feedback, POST /api/suggestions/reuse, GET /health, GET /ready and /openapi.json. Every error response shall contain `detail` and a stable `error_code`. |
+| Statement | The server shall expose POST /api/suggestions, POST /api/suggestions/image, PUT /api/requests/{request_id}/feedback, POST /api/suggestions/reuse, POST /api/suggestions/symbols, GET /health, GET /ready and /openapi.json. Every error response shall contain `detail` and a stable `error_code`. |
 | Rationale | A fixed, documented contract lets the frontend and backend be built and tested separately and lets reviewers check the behaviour against it. |
-| Acceptance criteria | AC1: each endpoint returns its documented status codes (200, 201, 404, 409, 413, 415, 422, 502, 503). AC2: each of the 15 error codes in docs/ERRORS.md is returned for its case. AC3: all seven endpoints appear in /openapi.json and in docs/API.md. |
+| Acceptance criteria | AC1: each endpoint returns its documented status codes (200, 201, 401, 403, 404, 409, 413, 415, 422, 502, 503). AC2: each of the 15 error codes in docs/ERRORS.md is returned for its case. AC3: all eight endpoints appear in /openapi.json and in docs/API.md. |
 | Verification method | Test |
-| Evidence/status | **Passed** (29 Oct 2026). All seven endpoints and the 15 error codes covered by automated tests; docs/API.md does not yet document the reuse endpoint (AC3 open). |
+| Evidence/status | **Passed** (29 Oct 2026). All seven endpoints and the 15 error codes covered by automated tests; docs/API.md does not yet document the reuse endpoint (AC3 open). Update 24 Dec 2026: docs/API.md documents the reuse and symbols endpoints; the symbols endpoint is covered by `tests/test_symbol_suggestions.py`. |
 | Owner | Veronika |
 
 **REQ-INT-005 | Replaceable provider**
@@ -611,9 +616,9 @@ flowchart TB
     FE -- "HTTP / JSON" --> BE
     FE -- "after confirmation" --> TTS[Browser speech output<br/>English, user-confirmed]
 
-    subgraph BE["FastAPI backend · 7 endpoints"]
+    subgraph BE["FastAPI backend · 8 endpoints"]
         direction LR
-        B1[Validation, image<br/>sanitizing, error codes] --> B2[Suggestions, feedback<br/>and reuse services]
+        B1[Validation, image<br/>sanitizing, error codes] --> B2[Suggestions, feedback,<br/>reuse and symbol services]
         B2 --> B3[SentenceProvider interface<br/>mock templates now]
     end
 
@@ -683,6 +688,19 @@ flowchart TB
 | Evidence/status | **Passed** (29 Oct 2026). Verified with the mock provider. |
 | Owner | Veronika |
 
+**REQ-FUNC-014 | Suggest symbols on request**
+
+*Table 67. Specification and acceptance criteria — REQ-FUNC-014*
+
+| Field | Specification |
+| --- | --- |
+| Statement | When the user presses "Suggest for me", the system shall show up to four symbols of the place the user typed. Symbols from the user's own accepted requests come first, and one position is kept for a symbol not accepted yet, if there is one. The system shall not generate, select or speak anything until the user picks a symbol and continues with the normal flow. |
+| Rationale | Finding a symbol can be slow, and a user may not know what is available in a place. Showing earlier choices first saves effort; the open position avoids repeating the same symbols forever. Because the user picks the symbol, the wish is still theirs (REQ-ML-003). |
+| Acceptance criteria | AC1: without accepted history the first four symbols of the place are shown. AC2: accepted symbols are ordered by how often, then how recently, they were accepted. AC3: only accepted requests of the signed-in user count; rejected and erased requests do not. AC4: picking a symbol leaves only that symbol selected; "None of these" changes nothing. AC5: no provider call, no new record and no speech. AC6: no symbol is selected before the user chooses one. AC7: an empty or unknown place gives a message and no symbols. |
+| Verification method | Test / Demonstration |
+| Evidence/status | **Passed** (24 Dec 2026). `tests/test_symbol_suggestions.py` (35 tests) and `tests/frontend/suggest_symbols.test.cjs` (12 tests); café flow shown in a desktop browser with the mock provider. Not checked with AAC users, a screen reader or a physical phone. Synthetic accounts only until REQ-SEC-007 is met. |
+| Owner | Jiahui |
+
 ### 3.3 Quality of Service
 
 The application must not merely generate plausible language; it must do so promptly, consistently, securely and with enough diagnostic information for maintenance. Quality claims should be supported with measured latency, fault-handling trials, security inspection and operational records in clearly identified environments. Numerical targets that are still open must be agreed before final acceptance.
@@ -715,7 +733,7 @@ Security is especially important because users may enter personal intentions or 
 | Field | Specification |
 | --- | --- |
 | Statement | The system shall decode, resize to at most 1024×1024, and re-encode submitted photos without EXIF metadata; raw originals shall not be stored. |
-| Rationale | Scene photos can show faces, homes or GPS metadata. Minimising them and never storing the originals limits the harm of a data leak. |
+| Rationale | Scene photos can show faces, homes or GPS metadata. Minimizing them and never storing the originals limits the harm of a data leak. |
 | Acceptance criteria | DB has no raw photo; output re-encoded JPEG has no EXIF. |
 | Verification method | Test / Inspection |
 | Evidence/status | **Partial** (29 Oct 2026). Resize, re-encoding and no raw storage implemented; EXIF removal checked by inspection only, no automated test. |
@@ -955,7 +973,7 @@ Docker Compose is the proposed means of deploying the coordinated services for d
 | Field | Specification |
 | --- | --- |
 | Statement | The backend and database shall deploy with Docker Compose, persistent storage, ordered migrations and protected secrets. |
-| Rationale | The demonstration and later hosting need the same reproducible stack, with the database initialised and secrets injected rather than set by hand. |
+| Rationale | The demonstration and later hosting need the same reproducible stack, with the database initialized and secrets injected rather than set by hand. |
 | Acceptance criteria | From fresh stack, migration succeeds and /ready is ready. |
 | Verification method | Demonstration |
 | Evidence/status | **Not started** (29 Oct 2026). Hosting not chosen. |
@@ -1156,7 +1174,7 @@ Generated language must be constrained by the user's explicit choices rather tha
 
 #### 3.6.4 Ethics
 
-An assistive communication tool should enhance the person's ability to express a preference, not override that preference. Its interface should make clear when suggestions are generated and avoid claiming human-level understanding or clinical effectiveness. Evaluation should examine respectful wording, intent preservation and accessibility for representative users. Real-user studies and collection of personal material require an ethical and privacy review appropriate to the study context. Suggesting options the user did not ask for (for example "juice" when the user selected "water") would conflict with REQ-ML-003; a proposal for doing this safely is open for team decision ([R9](#14-references), Appendix B).
+An assistive communication tool should enhance the person's ability to express a preference, not override that preference. Its interface should make clear when suggestions are generated and avoid claiming human-level understanding or clinical effectiveness. Evaluation should examine respectful wording, intent preservation and accessibility for representative users. Real-user studies and collection of personal material require an ethical and privacy review appropriate to the study context. Suggesting options the user did not ask for (for example "juice" when the user selected "water") would conflict with REQ-ML-003 and is not part of the product. REQ-FUNC-014 is different: the user asks for ideas, sees symbols and not sentences, and picks one before anything is generated ([R9](#14-references), Appendix B). The interface says "Chosen before" and "New"; it does not claim to know what the user likes.
 
 **REQ-ML-004 | Non-deceptive operation**
 
@@ -1235,6 +1253,8 @@ Verification methods: Test = automated assertions; Demonstration = observed end-
 | Not started | 9 |
 | **Total** | **49** |
 
+REQ-FUNC-014 was added on 24 December 2026 and is not in this count; its status is Passed.
+
 "Passed" means the behaviour is verified by the listed tests or inspection; when it was verified with the mock provider, it must be re-checked once the real provider is connected. "Prototype" means implemented and tested in the standalone AI prototype (`src/ai/`) but not yet in the backend.
 
 *Table 61. Requirement traceability*
@@ -1260,6 +1280,7 @@ Verification methods: Test = automated assertions; Demonstration = observed end-
 | REQ-FUNC-010 | Demonstration | REQ-POC-001 scenario | Not started |
 | REQ-FUNC-011 | Demonstration | Situation list (TBD) | Partial |
 | REQ-FUNC-012 | Test | `test_mock_does_not_misrepresent_free_text` | Passed |
+| REQ-FUNC-014 | Test / Demonstration | `tests/test_symbol_suggestions.py`; `tests/frontend/suggest_symbols.test.cjs` | Passed (24 Dec 2026) |
 | REQ-PERF-001 | Analysis | `latency_ms`; `src/ai/README.md` | Partial |
 | REQ-SEC-001 | Test / Inspection | Inspection of `app/images.py`; `test_photo_input` | Partial |
 | REQ-SEC-002 | Test / Inspection | `test_provider_failure_is_safe`, `test_provider_errors_hide_internal_details` | Passed |
@@ -1329,7 +1350,7 @@ The appendixes preserve supporting, non-normative material: an illustrative caf�
 | 9 | Confirm browser/operating-system speech compatibility and test devices | Thibaut | W10 | No |
 | 10 | Agree scenario-expansion milestones and evidence owners | All | W9 | No |
 | 11 | Decide whether reuse runs automatically before generation, how a reused sentence is recorded when accepted, and whether matching ignores case | Veronika / Jiahui | W8 | Yes |
-| 12 | Decide whether to add interest discovery (open choice, alternatives) and change REQ-ML-003 ([R9](#14-references)) | All | W8 | Yes |
+| 12 | **Decided 24 Dec 2026** (Jiahui, Thibaut, Veronika): add symbol ideas on request, ordered by the user's accepted history (REQ-FUNC-014). Options read from a photo and alternatives to a given wish are not adopted; REQ-ML-003 is unchanged ([R9](#14-references)) | All | W15 | No |
 
 ### Appendix C — Frontend progress screenshots
 
@@ -1394,6 +1415,7 @@ The current backend implements request validation for symbols, intent text and s
 | POST /api/suggestions/image | Accept validated optional photo input | Reported implemented; no confirmed real scene understanding |
 | PUT /api/requests/{request_id}/feedback | Record acceptance or rejection | Reported implemented |
 | POST /api/suggestions/reuse | Retrieve eligible previously accepted text/symbol suggestions | Implemented and merged 28 Oct 2026; 40 tests; not yet in docs/API.md |
+| POST /api/suggestions/symbols | Order the symbols of a place by the user's accepted requests | Implemented 24 Dec 2026; 35 tests; documented in docs/API.md |
 
 #### E.4 Verification evidence, limitations and reporting consistency
 
