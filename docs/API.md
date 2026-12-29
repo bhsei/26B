@@ -300,9 +300,11 @@ symbols are dropped and unknown fields are rejected. HTTP 200 returns one to fou
 ```
 
 The server reads the signed-in user's 200 newest accepted requests, photo requests
-included. Symbols accepted most often come first; ties go to the most recent one,
-then to the order of the request. One place is kept for a symbol not accepted yet,
-if there is one. With no accepted history the first four symbols are returned.
+included. Each one adds to the score of its symbols, and its weight halves every
+30 days, so recent choices count more than old ones. The highest score comes first;
+ties go to the most recent one, then to the order of the request. One place is kept
+for a symbol not accepted yet, if there is one. With no accepted history the first
+four symbols are returned.
 Each symbol ID must belong to only one place, because history is not filtered by
 place. Errors: 401, 403, 422 `VALIDATION_ERROR` and 503 `STORAGE_UNAVAILABLE`.
 
