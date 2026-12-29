@@ -1,0 +1,50 @@
+[
+  {
+    "target": "place",
+    "pane": "context",
+    "title": "Where are you?",
+    "text": "Type the place, for example café. The symbols change to match the place. Symbol Table explains each symbol."
+  },
+  {
+    "target": "ideas",
+    "pane": "context",
+    "title": "Need an idea?",
+    "text": "Suggest for me shows up to four symbols for this place. The ones you used before come first."
+  },
+  {
+    "target": "symbols",
+    "pane": "context",
+    "title": "Choose your symbols",
+    "text": "Press one or more symbols to show what you want. Press a symbol again to remove it."
+  },
+  {
+    "target": "intent",
+    "pane": "context",
+    "title": "Or use your own words",
+    "text": "You can also type what you want, for example: I do not want sugar."
+  },
+  {
+    "target": "photo",
+    "pane": "context",
+    "title": "Add a photo, if you like",
+    "text": "A photo of the place is optional. The app does not save it."
+  },
+  {
+    "target": "generate",
+    "pane": "context",
+    "title": "Get your sentences",
+    "text": "Press Suggest sentences. You get up to three sentences."
+  },
+  {
+    "target": "sentences",
+    "pane": "speak",
+    "title": "Choose a sentence",
+    "text": "Pick the sentence that says what you mean."
+  },
+  {
+    "target": "speak",
+    "pane": "speak",
+    "title": "Say it out loud",
+    "text": "Confirm and speak reads your sentence aloud. Reject and try again gives you new sentences. Nothing is spoken until you confirm."
+  }
+]

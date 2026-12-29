@@ -1,0 +1,225 @@
+[
+  {
+    "keywords": [
+      "café",
+      "cafe",
+      "coffee shop",
+      "starbucks",
+      "coffee",
+      "pay"
+    ],
+    "tiles": [
+      {
+        "symbol": "water",
+        "label": "Water",
+        "image": "/static/symbols/water.png"
+      },
+      {
+        "symbol": "coffee",
+        "label": "Coffee",
+        "image": "/static/symbols/coffee.png"
+      },
+      {
+        "symbol": "sugar",
+        "label": "Sugar",
+        "image": "/static/symbols/sugar.png"
+      },
+      {
+        "symbol": "milk",
+        "label": "Milk",
+        "image": "/static/symbols/milk.png"
+      },
+      {
+        "symbol": "hot",
+        "label": "Hot",
+        "image": "/static/symbols/hot.png"
+      },
+      {
+        "symbol": "cold",
+        "label": "Cold",
+        "image": "/static/symbols/cold.png"
+      },
+      {
+        "symbol": "take_away",
+        "label": "Take away",
+        "image": "/static/symbols/takeaway.png"
+      },
+      {
+        "symbol": "eat_in",
+        "label": "Eat in",
+        "image": "/static/symbols/eatin.png"
+      }
+    ]
+  },
+  {
+    "keywords": [
+      "post office",
+      "poste",
+      "mail",
+      "package",
+      "letter",
+      "ship"
+    ],
+    "tiles": [
+      {
+        "symbol": "parcel",
+        "label": "Parcel",
+        "image": "/static/symbols/parcel.png"
+      },
+      {
+        "symbol": "letter",
+        "label": "Letter",
+        "image": "/static/symbols/letter.png"
+      },
+      {
+        "symbol": "retrieve",
+        "label": "Retrieve",
+        "image": "/static/symbols/retreive.png"
+      },
+      {
+        "symbol": "deliver",
+        "label": "Deliver",
+        "image": "/static/symbols/deliver.png"
+      }
+    ]
+  },
+  {
+    "keywords": [
+      "restaurant",
+      "resto",
+      "diner",
+      "lunch",
+      "eat",
+      "breakfast",
+      "brunch",
+      "bill",
+      "pay"
+    ],
+    "tiles": [
+      {
+        "symbol": "order",
+        "label": "Order",
+        "image": "/static/symbols/order.png"
+      },
+      {
+        "symbol": "bill",
+        "label": "Bill",
+        "image": "/static/symbols/bill.png"
+      },
+      {
+        "symbol": "pay",
+        "label": "Pay",
+        "image": "/static/symbols/pay.png"
+      },
+      {
+        "symbol": "menus",
+        "label": "Menus",
+        "image": "/static/symbols/menu.png"
+      },
+      {
+        "symbol": "reservation",
+        "label": "Reservation",
+        "image": "/static/symbols/reservation.png"
+      },
+      {
+        "symbol": "drinks",
+        "label": "Drinks",
+        "image": "/static/symbols/drinks.png"
+      },
+      {
+        "symbol": "main courses",
+        "label": "Main courses",
+        "image": "/static/symbols/maincourses.png"
+      }
+    ]
+  },
+  {
+    "keywords": [
+      "street",
+      "outside",
+      "direction",
+      "location",
+      "way",
+      "subway",
+      "bus",
+      "find",
+      "information",
+      "stop",
+      "hospital",
+      "police"
+    ],
+    "tiles": [
+      {
+        "symbol": "subway_station",
+        "label": "Subway station",
+        "image": "/static/symbols/subway.png"
+      },
+      {
+        "symbol": "bus_stop",
+        "label": "Bus stop",
+        "image": "/static/symbols/bus.png"
+      },
+      {
+        "symbol": "police_station",
+        "label": "Police station",
+        "image": "/static/symbols/police.png"
+      },
+      {
+        "symbol": "info_center",
+        "label": "Information center",
+        "image": "/static/symbols/infocenter.png"
+      },
+      {
+        "symbol": "city_center",
+        "label": "City center",
+        "image": "/static/symbols/citycenter.png"
+      },
+      {
+        "symbol": "hospital",
+        "label": "Hospital",
+        "image": "/static/symbols/hospital.png"
+      }
+    ]
+  },
+  {
+    "keywords": [
+      "clothes",
+      "shopping",
+      "mall",
+      "store",
+      "outlet",
+      "size",
+      "shoes",
+      "snickers",
+      "price",
+      "pricetag"
+    ],
+    "tiles": [
+      {
+        "symbol": "item",
+        "label": "Item",
+        "image": "/static/symbols/item.png"
+      },
+      {
+        "symbol": "sizeup",
+        "label": "Size +",
+        "image": "/static/symbols/sizeup.png"
+      },
+      {
+        "symbol": "sizedown",
+        "label": "Size -",
+        "image": "/static/symbols/sizedown.png"
+      },
+      {
+        "symbol": "pricetag",
+        "label": "Pricetag",
+        "image": "/static/symbols/pricetag.png"
+      },
+      {
+        "symbol": "color",
+        "label": "Color",
+        "image": "/static/symbols/color.png"
+      }
+    ]
+  }
+]
