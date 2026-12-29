@@ -48,6 +48,13 @@ NULL-owner legacy records are not read. Erasing history resets the order.
 
 Consent for this use and the retention period are still open (D-08, REQ-SEC-007).
 
+## The tutorial leaves one mark in the browser
+
+`static/tutorial.js` stores `outliers.tutorial.<account id>` in the browser's
+`localStorage`, so the tutorial opens by itself only once. It holds no email and no
+input, and it is not sent to the server. Erasing history does not remove it;
+clearing the browser's site data does.
+
 ## Retention is disabled until configured
 
 `DATA_RETENTION_DAYS=0` is the default. The application installs no timer or
