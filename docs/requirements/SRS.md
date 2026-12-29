@@ -11,8 +11,8 @@
 | Team | B – The Outliers |
 | Authors | Veronika Surianinova · Jiahui Chen · Thibaut de Robien · Abid Ali |
 | Course / institution | Software Engineering · Beihang University |
-| Document edition | v1.0 |
-| Date | 24 December 2026 |
+| Document edition | v1.1 |
+| Date | 29 December 2026 |
 | Scope | Web-first prototype · English only · café scenario first |
 | Baseline | IEEE-inspired SRS template supplied by professor |
 
@@ -152,6 +152,7 @@
 | 0.5 | 29 Oct 2026 | Internal review fixes (24 issues): reuse endpoint in REQ-INT-004; measurable acceptance criteria with the enforced limits; numbered criteria for bundled requirements; new REQ-INT-007 (accessibility), REQ-FUNC-012 (no suggestions), REQ-ML-007 (backup models and quotas) and REQ-ML-008 (reuse); evidence re-checked on 29 Oct 2026 with per-requirement traceability; milestones W7/W12/W16; Figures 2 and 3 corrected; scope, glossary, references, owners, verification methods and open decisions updated; duplicated text removed |
 | 0.6 | 24 Dec 2026 | "Suggest for me": new REQ-FUNC-014 (Table 67; earlier table numbers are kept), endpoint added to REQ-INT-004, decision 12 of Appendix B closed, and 1.2, 2.2, 3.6.4 and Figures 2 and 4 updated to match. REQ-ML-003 is unchanged. Wording aligned with the Word export of v0.5 (American spelling). All other evidence and statuses still date from 29 October 2026 |
 | 1.0 | 24 Dec 2026 | First numbered release. Content of v0.6 plus one rule in REQ-ML-003: place symbols without typed text ask for directions (AC4). Evidence and statuses not dated 24 December still date from 29 October 2026 |
+| 1.1 | 29 Dec 2026 | REQ-FUNC-014 AC2: recent choices count more than old ones. No other requirement changed |
 
 ## Chapter 1 — Introduction
 
@@ -697,9 +698,9 @@ flowchart TB
 | --- | --- |
 | Statement | When the user presses "Suggest for me", the system shall show up to four symbols of the place the user typed. Symbols from the user's own accepted requests come first, and one position is kept for a symbol not accepted yet, if there is one. The system shall not generate, select or speak anything until the user picks a symbol and continues with the normal flow. |
 | Rationale | Finding a symbol can be slow, and a user may not know what is available in a place. Showing earlier choices first saves effort; the open position avoids repeating the same symbols forever. Because the user picks the symbol, the wish is still theirs (REQ-ML-003). |
-| Acceptance criteria | AC1: without accepted history the first four symbols of the place are shown. AC2: accepted symbols are ordered by how often, then how recently, they were accepted. AC3: only accepted requests of the signed-in user count; rejected and erased requests do not. AC4: picking a symbol leaves only that symbol selected; "None of these" changes nothing. AC5: no provider call, no new record and no speech. AC6: no symbol is selected before the user chooses one. AC7: an empty or unknown place gives a message and no symbols. |
+| Acceptance criteria | AC1: without accepted history the first four symbols of the place are shown. AC2: accepted symbols are ordered by how often and how recently they were accepted: the weight of an accepted request halves every 30 days, and ties go to the most recent one. AC3: only accepted requests of the signed-in user count; rejected and erased requests do not. AC4: picking a symbol leaves only that symbol selected; "None of these" changes nothing. AC5: no provider call, no new record and no speech. AC6: no symbol is selected before the user chooses one. AC7: an empty or unknown place gives a message and no symbols. |
 | Verification method | Test / Demonstration |
-| Evidence/status | **Passed** (24 Dec 2026). `tests/test_symbol_suggestions.py` (35 tests) and `tests/frontend/suggest_symbols.test.cjs` (12 tests); café flow shown in a desktop browser with the mock provider. Not checked with AAC users, a screen reader or a physical phone. Synthetic accounts only until REQ-SEC-007 is met. |
+| Evidence/status | **Passed** (24 Dec 2026; AC2 on 29 Dec 2026). `tests/test_symbol_suggestions.py` (41 tests) and `tests/frontend/suggest_symbols.test.cjs` (12 tests); café flow shown in a desktop browser with the mock provider. Not checked with AAC users, a screen reader or a physical phone. Synthetic accounts only until REQ-SEC-007 is met. |
 | Owner | Jiahui |
 
 ### 3.3 Quality of Service
