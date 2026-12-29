@@ -41,6 +41,7 @@
 | 1.0, update | 24 Dec 2026 | D-09 decided and built (REQ-FUNC-014); INC-10 fixed; use case, module and requirement rows added. The diagrams still show the baseline of 26 November |
 | 1.0, update 2 | 24 Dec 2026 | Place rule of the prompt added (3.6.4, D-18); references moved to SRS v1.0 |
 | 1.0, update 3 | 29 Dec 2026 | D-09: recent choices count more than old ones in the symbol order |
+| 1.0, update 4 | 29 Dec 2026 | Tutorial after sign-in added (REQ-FUNC-015): use case, module and requirement rows. The diagrams are unchanged |
 
 Earlier versions are kept in the repository and its git history [R2] for reference only. Nothing in them is normative.
 
@@ -508,6 +509,7 @@ What the AAC user can do, in which order, and when the application speaks. The v
 | Attach optional photo | Use case | Camera, gallery or drag and drop; preview and remove. The server re-encodes the photo and does not store it | Built | REQ-INT-003, REQ-FUNC-002, REQ-SEC-001 |
 | View symbol table | Use case | Window with the tiles that `lexicon.py` matches to the typed place, each with picture and description (`GET /api/lexicon?query=`); café tiles when nothing matches. Keyword list separate from the client's (INC-28) | Built | None (INC-40) |
 | Ask for symbol ideas | Use case | "Suggest for me" shows up to four symbols of the typed place, accepted ones first; picking one selects only that symbol. Nothing is generated or spoken (D-09) | Built (24 Dec 2026) | REQ-FUNC-014 |
+| Follow the tutorial | Use case | Opens once per account and browser, or with "Show tutorial"; circles one section at a time. Nothing is sent or spoken | Built (29 Dec 2026) | REQ-FUNC-015 |
 | Request sentence suggestions | Use case | Up to three English sentences from MockProvider (fixed test sentences) | Built | REQ-FUNC-003, REQ-FUNC-012, REQ-INT-002 |
 | Reject and regenerate | Use case | Rejection saved; new request with `parent_request_id`; earlier sentences of the regeneration chain excluded. The client call fails on `main` (INC-29) | Built | REQ-FUNC-006, REQ-ML-005 |
 | Confirm and speak | Use case | Speaks the selected sentence, then saves the acceptance in the background (speak-first) | Built | REQ-FUNC-005, REQ-FUNC-007, REQ-ML-005 |
@@ -1213,6 +1215,7 @@ flowchart TB
 | `auth.py`, `api/auth.py`, `services/auth.py`, `auth_schemas.py`, `manage_users.py` | Sign-in, server sessions, CSRF and origin check, request owner, account command | `/api/auth/login`, `/logout`, `/me`; `make_auth_dependencies`; `python -m app.manage_users` | `models.py` | Backend owner | Branch |
 | `static/login.html`, `static/login.js` | Sign-in page; on `main` the form only opens `/app`, nothing is checked | page `/` | `/api/auth/*` (Branch) | Client owner | Built; `login.js` Branch |
 | `static/index.html`, `static/app.js`, `static/style.css` | Tiles per place, photo, suggestions, speech, symbol table window | page `/app` | REST endpoints, Web Speech API | Client owner | Built |
+| `static/tutorial.js` | Tutorial after sign-in: eight steps, shows temporary examples and puts the page back; remembers in the browser (`localStorage`) that the account has seen it | `startTutorial()`, `endTutorial()` | `app.js`, `suggest.js`, the element identifiers of `index.html` | AI owner | Built (29 Dec 2026) |
 | `src/ai/` | Model adapters, model chain, prompt, model registry, command-line tools, evaluation | `ProviderChain`, `build_entries`, scripts | — | AI owner | Prototype |
 | `migrations/` | Alembic schema versions | `0001`; `0002` | `models.py` metadata | Backend owner | `0001` Built; `0002` Branch |
 
@@ -2045,6 +2048,7 @@ Table 32 maps each of the 49 requirements of SRS v0.5 to the architectural eleme
 | REQ-FUNC-011 Additional contexts | Places in `contextRules` and `lexicon.py` | 2.3, 3.1 | Built (café, restaurant, outside, post office, shopping) | INC-28 |
 | REQ-FUNC-012 Handle no suggestions | 201 response with an empty list and a notice; client message and editable input | 3.2; Figure 13 | Built | INC-05 |
 | REQ-FUNC-014 Suggest symbols on request (SRS v1.1) | `suggest.js`, `POST /api/suggestions/symbols`, symbol suggestion service | 3.1, 3.3; no diagram | Built (24 Dec 2026) | INC-28 |
+| REQ-FUNC-015 Tutorial after sign-in (SRS v1.2) | `tutorial.js`, `index.html`, `style.css` | 3.1, 3.3; no diagram | Built (29 Dec 2026) | — |
 | REQ-PERF-001 Generation latency | `generation_requests.latency_ms` | 3.4; QAS-05 | Built (recording); 10 s p95 not yet measured | INC-06 |
 | REQ-SEC-001 Photo minimisation | `prepare_image`: re-encoded, at most 1024 × 1024 px, no metadata; never stored | 3.2, 3.6; Figure 10 | Built | — |
 | REQ-SEC-002 Safe error responses | `AppError` handlers with fixed `detail` texts | 3.2; Figures 9, 13; Appendix B | Built | — |
