@@ -20,6 +20,7 @@ ENDPOINT = "/api/suggestions/symbols"
 CAFE = ["water", "coffee", "sugar", "milk", "hot", "cold", "take_away", "eat_in"]
 COLD_START = [("water", False), ("coffee", False), ("sugar", False), ("milk", False)]
 BASE_TIME = datetime(2026, 1, 1, tzinfo=UTC)
+DAY = 24 * 60  # minutes, the unit of age
 
 
 @pytest.fixture
@@ -79,6 +80,46 @@ def test_most_accepted_then_most_recent_come_first(client, seed):
     seed(["coffee"], age=1)
     seed(["coffee", "milk"], age=0)
     assert ask(client) == [("coffee", True), ("milk", True), ("take_away", True), ("water", False)]
+
+
+def test_recent_choices_beat_a_larger_old_count(client, seed):
+    for _ in range(20):
+        seed(["coffee"], age=120 * DAY)
+    for day in range(5):
+        seed(["milk"], age=day * DAY)
+    assert ask(client)[:2] == [("milk", True), ("coffee", True)]
+
+
+def test_one_recent_choice_does_not_beat_a_habit(client, seed):
+    for day in range(1, 6):
+        seed(["coffee"], age=day * DAY)
+    seed(["milk"], age=0)
+    assert ask(client)[:2] == [("coffee", True), ("milk", True)]
+
+
+@pytest.mark.parametrize(
+    "days, first", [(29, "coffee"), (31, "milk")], ids=["before-30-days", "after-30-days"]
+)
+def test_a_choice_counts_half_after_thirty_days(client, seed, days, first):
+    # Two old choices against one new choice: equal after exactly one half-life.
+    seed(["coffee"], age=days * DAY)
+    seed(["coffee"], age=days * DAY)
+    seed(["milk"], age=0)
+    assert ask(client)[0] == (first, True)
+
+
+def test_very_old_choices_still_count_as_chosen_before(client, seed):
+    seed(["eat_in"], age=200 * 365 * DAY)
+    seed(["coffee"], age=0)
+    assert ask(client)[:2] == [("coffee", True), ("eat_in", True)]
+
+
+def test_a_long_break_does_not_change_the_order():
+    def rows(shift):
+        ages = [(["milk"], 0), (["coffee"], 3), (["coffee"], 5)]
+        return [(symbols, BASE_TIME - timedelta(days=shift + age)) for symbols, age in ages]
+
+    assert order_symbols(CAFE, rows(0)) == order_symbols(CAFE, rows(365))
 
 
 def test_one_place_stays_open_for_a_new_symbol(client, seed):
@@ -259,7 +300,7 @@ def test_service_and_ordering_work_without_http(application, seed):
         application.state.sessions,
         user_id=application.state.test_user_id,
     )
-    assert result.symbols == order_symbols(CAFE, [["coffee"]])
+    assert result.symbols == order_symbols(CAFE, [(["coffee"], BASE_TIME)])
 
 
 def test_every_symbol_belongs_to_one_place():
