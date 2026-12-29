@@ -19,7 +19,7 @@
 | Authors | Veronika Surianinova · Jiahui Chen · Thibaut de Robien · Abid Ali |
 | Roles | Backend owner (backend, data): Veronika Surianinova · Client owner (web client): Thibaut de Robien · AI owner (AI provider): Jiahui Chen · Deployment owner (deployment, security): Abid Ali |
 | Document number | 26B-SAD |
-| Release / revision | **v1.0**, updated 24 December 2026 for D-09 (Table 2) |
+| Release / revision | **v1.0**, last updated 29 December 2026 (Table 2) |
 | Release date | 26 November 2026 (week 11) |
 | Purpose of the release | Baseline for the cross-team peer review of week 12 |
 | Template | SEI "Views and Beyond" SAD template [R4] ([SAD_template.pdf](SAD_template.pdf), [SAD_template.docx](SAD_template.docx)) |
@@ -40,6 +40,7 @@
 | 1.0 | 26 Nov 2026 | One status vocabulary (1.3); known limitations register (4.4); decision log (Appendix A); full requirement-to-element table (4.2); cross-cutting concepts (4.3); process history removed |
 | 1.0, update | 24 Dec 2026 | D-09 decided and built (REQ-FUNC-014); INC-10 fixed; use case, module and requirement rows added. The diagrams still show the baseline of 26 November |
 | 1.0, update 2 | 24 Dec 2026 | Place rule of the prompt added (3.6.4, D-18); references moved to SRS v1.0 |
+| 1.0, update 3 | 29 Dec 2026 | D-09: recent choices count more than old ones in the symbol order |
 
 Earlier versions are kept in the repository and its git history [R2] for reference only. Nothing in them is normative.
 
@@ -1205,7 +1206,7 @@ flowchart TB
 | `api/suggestions.py`, `services/suggestions.py` | Generation endpoints and multipart parsing; regeneration chain check, provider call, output check, storage | `POST /api/suggestions`, `POST /api/suggestions/image`; `generate()` | `images.py`, `models.py`, `providers/base.py` | Backend owner | Built |
 | `api/feedback.py`, `services/feedback.py` | One current decision per request, atomic upsert | `PUT /api/requests/{request_id}/feedback`; `save_feedback()` | `models.py` | Backend owner | Built |
 | `api/reuse.py`, `services/reuse.py` | Read-only search for accepted sentences with equal inputs, at most 3; not called by the client (D-04) | `POST /api/suggestions/reuse`; `find_reusable_suggestions()` | `models.py` | Backend owner | Built |
-| `api/symbol_suggestions.py`, `services/symbol_suggestions.py`, `symbol_suggestion_schemas.py` | Read-only ordering of the symbols of a place by the user's 200 newest accepted requests, at most 4; called by `static/suggest.js` (D-09) | `POST /api/suggestions/symbols`; `rank_symbols()` | `models.py` | AI owner | Built (24 Dec 2026) |
+| `api/symbol_suggestions.py`, `services/symbol_suggestions.py`, `symbol_suggestion_schemas.py` | Read-only ordering of the symbols of a place by the user's 200 newest accepted requests, at most 4; the weight of a request halves every 30 days; called by `static/suggest.js` (D-09) | `POST /api/suggestions/symbols`; `rank_symbols()` | `models.py` | AI owner | Built (24 Dec 2026) |
 | `api/lexicon.py` | Constant tile list per place keyword; no SRS requirement (4.2) | `GET /api/lexicon?query=` | — | Client owner | Built |
 | `providers/base.py`, `providers/mock.py` | Provider port and the fixed test sentences of `MockProvider` | `SentenceProvider`, `GeneratedSentences`, `ProviderUnavailable`, `MockProvider` | — | Backend owner | Built |
 | `providers/chain.py` | Adapter from the port to the model chain; photo reduced to 384 px | `ChainProvider.from_order(...)` | `src/ai/` | AI owner | Prototype |
@@ -2043,7 +2044,7 @@ Table 32 maps each of the 49 requirements of SRS v0.5 to the architectural eleme
 | REQ-FUNC-010 Integrated web flow | Pages served by the backend call the real API | 3.1, 3.2; Figures 3, 4 | Built (with MockProvider) | INC-17, INC-29 |
 | REQ-FUNC-011 Additional contexts | Places in `contextRules` and `lexicon.py` | 2.3, 3.1 | Built (café, restaurant, outside, post office, shopping) | INC-28 |
 | REQ-FUNC-012 Handle no suggestions | 201 response with an empty list and a notice; client message and editable input | 3.2; Figure 13 | Built | INC-05 |
-| REQ-FUNC-014 Suggest symbols on request (SRS v1.0) | `suggest.js`, `POST /api/suggestions/symbols`, symbol suggestion service | 3.1, 3.3; no diagram | Built (24 Dec 2026) | INC-28 |
+| REQ-FUNC-014 Suggest symbols on request (SRS v1.1) | `suggest.js`, `POST /api/suggestions/symbols`, symbol suggestion service | 3.1, 3.3; no diagram | Built (24 Dec 2026) | INC-28 |
 | REQ-PERF-001 Generation latency | `generation_requests.latency_ms` | 3.4; QAS-05 | Built (recording); 10 s p95 not yet measured | INC-06 |
 | REQ-SEC-001 Photo minimisation | `prepare_image`: re-encoded, at most 1024 × 1024 px, no metadata; never stored | 3.2, 3.6; Figure 10 | Built | — |
 | REQ-SEC-002 Safe error responses | `AppError` handlers with fixed `detail` texts | 3.2; Figures 9, 13; Appendix B | Built | — |
@@ -2365,7 +2366,7 @@ Each decision is a short ADR. **Accepted**: the decision holds and the code (Bui
 | D-06 | Accounts and ownership: minimal accounts (`users`), server sessions (`auth_sessions`), CSRF check on writes, `user_id` on each request | Accepted (Branch) | REQ-SEC-005; requests must not be readable by other users | Five auth error codes (Appendix B) and five `AUTH_*` settings (Appendix C) arrive with the merge (4.5); on `main` the login page has no function | Deployment owner, backend owner | — |
 | D-07 | Demo network | Open | Question: is the demo run on a network outside mainland China, or is a vendor reachable in China added? All four entries of the provisional order use the Gemini API (one key, one network path); the vendors reachable in China (Z.ai, BigModel, SiliconFlow) have not been called | A network block of the Gemini API removes the whole fallback | AI owner, deployment owner | W13 |
 | D-08 | Consent and retention | Open | Question: which policy text, retention period and deletion endpoint (REQ-SEC-007)? Today requests, suggestions and feedback are kept without limit; photos are never stored | No deletion of stored data (4.4) | Backend owner | W13 |
-| D-09 | Interest discovery: symbol ideas on request ("Suggest for me"), ordered by the user's own accepted requests | Accepted (Built) | Agreed by Jiahui, Thibaut and Veronika on 24 Dec 2026. The user asks, sees symbols and not sentences, and picks one, so REQ-ML-003 does not change. Ranking reads existing rows: no AI call, no new table, and erased history no longer counts | New REQ-FUNC-014 (SRS v1.0). Each symbol identifier must belong to one place only, because history is not filtered by place; a test checks this. Options read from a photo and alternatives to a given wish are not adopted. Real users still need D-08 | AI owner | — |
+| D-09 | Interest discovery: symbol ideas on request ("Suggest for me"), ordered by the user's own accepted requests | Accepted (Built) | Agreed by Jiahui, Thibaut and Veronika on 24 Dec 2026. The user asks, sees symbols and not sentences, and picks one, so REQ-ML-003 does not change. Ranking reads existing rows: no AI call, no new table, and erased history no longer counts. Since 29 Dec 2026 the weight of an accepted request halves every 30 days, so an old habit does not stay on top; 30 days is an estimate, not measured with users | New REQ-FUNC-014 (SRS v1.0). Each symbol identifier must belong to one place only, because history is not filtered by place; a test checks this. Options read from a photo and alternatives to a given wish are not adopted. Real users still need D-08 | AI owner | — |
 | D-10 | Symbol vocabulary: one versioned list for client, evaluation and SRS | Open | Question: which list is the reference? The keyword lists of the client (`contextRules`) and `lexicon.py` differ (INC-28) | Evaluation tiles may not match the client (INC-07) | Client owner, AI owner | W13 |
 | D-11 | Accessibility target | Open | Question: full WCAG 2.1 level AA [R13] or a listed subset for Increment 1 (accepted reply, R19, Issue #2 finding 12)? REQ-INT-007 is not started | No accessibility claim can be verified | Client owner | W13 |
 | D-12 | Request, rate and spend budgets | Open | Question: which limits per user and per day (REQ-SEC-006)? Today the scripts cap each hosted quota name at 16 calls a day; local entries have no cap; the branch limits sign-in attempts (default 10 per 60 s per client address); no proxy exists | One user can use the whole daily quota | Deployment owner, AI owner | W13 |
