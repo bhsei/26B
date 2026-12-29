@@ -11,7 +11,7 @@
 | Team | B – The Outliers |
 | Authors | Veronika Surianinova · Jiahui Chen · Thibaut de Robien · Abid Ali |
 | Course / institution | Software Engineering · Beihang University |
-| Document edition | v1.1 |
+| Document edition | v1.2 |
 | Date | 29 December 2026 |
 | Scope | Web-first prototype · English only · café scenario first |
 | Baseline | IEEE-inspired SRS template supplied by professor |
@@ -128,6 +128,7 @@
 - Table 65. E.2 Group contributions and evidence
 - Table 66. E.3 Implemented backend behavior (API v0.1)
 - Table 67. Specification and acceptance criteria — REQ-FUNC-014
+- Table 68. Specification and acceptance criteria — REQ-FUNC-015
 
 *Table 2. Document sections*
 
@@ -153,6 +154,7 @@
 | 0.6 | 24 Dec 2026 | "Suggest for me": new REQ-FUNC-014 (Table 67; earlier table numbers are kept), endpoint added to REQ-INT-004, decision 12 of Appendix B closed, and 1.2, 2.2, 3.6.4 and Figures 2 and 4 updated to match. REQ-ML-003 is unchanged. Wording aligned with the Word export of v0.5 (American spelling). All other evidence and statuses still date from 29 October 2026 |
 | 1.0 | 24 Dec 2026 | First numbered release. Content of v0.6 plus one rule in REQ-ML-003: place symbols without typed text ask for directions (AC4). Evidence and statuses not dated 24 December still date from 29 October 2026 |
 | 1.1 | 29 Dec 2026 | REQ-FUNC-014 AC2: recent choices count more than old ones. No other requirement changed |
+| 1.2 | 29 Dec 2026 | New REQ-FUNC-015: tutorial after sign-in (Table 68). No other requirement changed |
 
 ## Chapter 1 — Introduction
 
@@ -362,7 +364,7 @@ flowchart TB
 
 ## Chapter 3 — Software Requirements
 
-Each requirement below defines an outcome that should be observable, inspectable or measurable. Existing requirement IDs and verification references are retained so the revised prose does not invalidate the team's traceability: the 45 IDs of v0.3 are kept, v0.5 adds REQ-INT-007, REQ-FUNC-012, REQ-ML-007 and REQ-ML-008, and v0.6 adds REQ-FUNC-014 (50 in total). REQ-FUNC-013 is not used: it is reserved for the speak-first order proposed in the review of v0.5. Suggested performance or service targets that have not been approved are marked provisional or recorded as open decisions, not represented as tested results. Acceptance criteria with several parts are numbered (AC1, AC2, …) so that each part passes or fails on its own. Each Evidence/status field starts with one status — Passed, Partial, Prototype, Not run or Not started — and gives the state on 29 October 2026, checked against `main` (CI passing, 108 automated tests) unless stated otherwise. All quantitative TBD values require group approval before final acceptance.
+Each requirement below defines an outcome that should be observable, inspectable or measurable. Existing requirement IDs and verification references are retained so the revised prose does not invalidate the team's traceability: the 45 IDs of v0.3 are kept, v0.5 adds REQ-INT-007, REQ-FUNC-012, REQ-ML-007 and REQ-ML-008, v0.6 adds REQ-FUNC-014 and v1.2 adds REQ-FUNC-015 (51 in total). REQ-FUNC-013 is not used: it is reserved for the speak-first order proposed in the review of v0.5. Suggested performance or service targets that have not been approved are marked provisional or recorded as open decisions, not represented as tested results. Acceptance criteria with several parts are numbered (AC1, AC2, …) so that each part passes or fails on its own. Each Evidence/status field starts with one status — Passed, Partial, Prototype, Not run or Not started — and gives the state on 29 October 2026, checked against `main` (CI passing, 108 automated tests) unless stated otherwise. All quantitative TBD values require group approval before final acceptance.
 
 ### 3.1 External Interfaces
 
@@ -701,6 +703,19 @@ flowchart TB
 | Acceptance criteria | AC1: without accepted history the first four symbols of the place are shown. AC2: accepted symbols are ordered by how often and how recently they were accepted: the weight of an accepted request halves every 30 days, and ties go to the most recent one. AC3: only accepted requests of the signed-in user count; rejected and erased requests do not. AC4: picking a symbol leaves only that symbol selected; "None of these" changes nothing. AC5: no provider call, no new record and no speech. AC6: no symbol is selected before the user chooses one. AC7: an empty or unknown place gives a message and no symbols. |
 | Verification method | Test / Demonstration |
 | Evidence/status | **Passed** (24 Dec 2026; AC2 on 29 Dec 2026). `tests/test_symbol_suggestions.py` (41 tests) and `tests/frontend/suggest_symbols.test.cjs` (12 tests); café flow shown in a desktop browser with the mock provider. Not checked with AAC users, a screen reader or a physical phone. Synthetic accounts only until REQ-SEC-007 is met. |
+| Owner | Jiahui |
+
+**REQ-FUNC-015 | Tutorial after sign-in**
+
+*Table 68. Specification and acceptance criteria — REQ-FUNC-015*
+
+| Field | Specification |
+| --- | --- |
+| Statement | The first time an account signs in on a browser, the system shall show a tutorial that circles the important sections one at a time and explains each in one to three short sentences. The user can go forward, go back, skip it, and open it again with "Show tutorial". |
+| Rationale | New users and their caregivers should be able to make a first request without help from the team. One section at a time keeps the amount of text small. |
+| Acceptance criteria | AC1: the steps are place, Suggest for me, symbols, own words, photo, Suggest sentences, choice of a sentence, and confirm and speak. AC2: after finishing or skipping (button or Escape) it does not open again by itself for that account on that browser. AC3: the page behind it cannot be used while it is open. AC4: example symbols and sentences appear only where the user has none, and are removed at the end; the user's own input stays. AC5: no server call, no new record and no speech. AC6: it works with the keyboard and without animation when the device asks for reduced motion. |
+| Verification method | Test / Demonstration |
+| Evidence/status | **Partial** (29 Dec 2026). AC1–AC5: `tests/frontend/tutorial.test.cjs` (13 tests), and shown in a desktop browser and at phone size with the mock provider. AC6: Enter and Escape tried; the reduced-motion rule is in the style sheet but was not tried. Not checked with AAC users, a screen reader or a physical phone. |
 | Owner | Jiahui |
 
 ### 3.3 Quality of Service
@@ -1255,7 +1270,7 @@ Verification methods: Test = automated assertions; Demonstration = observed end-
 | Not started | 9 |
 | **Total** | **49** |
 
-REQ-FUNC-014 was added on 24 December 2026 and is not in this count; its status is Passed.
+REQ-FUNC-014 (added on 24 December 2026, Passed) and REQ-FUNC-015 (added on 29 December 2026, Partial) are not in this count.
 
 "Passed" means the behaviour is verified by the listed tests or inspection; when it was verified with the mock provider, it must be re-checked once the real provider is connected. "Prototype" means implemented and tested in the standalone AI prototype (`src/ai/`) but not yet in the backend.
 
@@ -1283,6 +1298,7 @@ REQ-FUNC-014 was added on 24 December 2026 and is not in this count; its status 
 | REQ-FUNC-011 | Demonstration | Situation list (TBD) | Partial |
 | REQ-FUNC-012 | Test | `test_mock_does_not_misrepresent_free_text` | Passed |
 | REQ-FUNC-014 | Test / Demonstration | `tests/test_symbol_suggestions.py`; `tests/frontend/suggest_symbols.test.cjs` | Passed (24 Dec 2026) |
+| REQ-FUNC-015 | Test / Demonstration | `tests/frontend/tutorial.test.cjs` | Partial (29 Dec 2026) |
 | REQ-PERF-001 | Analysis | `latency_ms`; `src/ai/README.md` | Partial |
 | REQ-SEC-001 | Test / Inspection | Inspection of `app/images.py`; `test_photo_input` | Partial |
 | REQ-SEC-002 | Test / Inspection | `test_provider_failure_is_safe`, `test_provider_errors_hide_internal_details` | Passed |
